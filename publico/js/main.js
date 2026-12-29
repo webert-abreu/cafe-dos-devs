@@ -156,7 +156,7 @@ async function comeca() {
   const etiqueta = controles(); telaEntrada(servidor); let antes = performance.now(), hora = 0; const fixo = new URLSearchParams(location.search).get('hora');
   const quadro = agora => { requestAnimationFrame(quadro); const dt = Math.min(.05, (agora - antes) / 1000), t = agora / 1000; C.mede((agora - antes) / 1000); antes = agora; if ((hora -= dt) < 0) { hora = 20; const d = new Date(); C.hora(fixo ? +fixo : d.getHours() + d.getMinutes() / 60); }
     animaBarista(dt, t); C.atualiza(dt, t);
-    if (modo === 'entrada') { prev.raiz.rotation.y = .18 + Math.sin(t * .5) * .3; prev.anima(dt, t, 0); }
+    barista.p.raiz.visible = modo === 'jogo'; if (modo === 'entrada') { prev.raiz.rotation.y = .18 + Math.sin(t * .5) * .3; prev.anima(dt, t, 0); }
     else if (eu) { const lado = paineis.aberto && innerWidth > 820 ? $('#painel').offsetWidth / 2 : 0; desvio += (lado - desvio) * (1 - Math.exp(-7 * dt)); C.cam.desvio = desvio; move(dt); for (const g of gente.values()) g.anda(dt, t); C.segue(eu.p.raiz.position.x, eu.p.raiz.position.z, dt); etiqueta(); relogio(); animaRoda(); let a = null; if (proximaZona && !caminho && !paineis.aberto) { if (proximaZona === 'cadeira') { if (!(J.cad >= 0) || Math.random() < .02) J.cad = cadeiraLivre(); const s = ASSENTOS[J.cad]; a = s && [s.x, s.y + 1.05, s.z]; } else if (Math.hypot(proximaZona.x - eu.x, proximaZona.z - eu.z) > 1.3) a = [proximaZona.alvo[0], proximaZona.alvo[1] + .2, proximaZona.alvo[2]]; } const pino = $('#pino'); pino.hidden = !a; if (a) { const [x, y] = C.naTela(a[0], a[1], a[2]); pino.style.transform = `translate(${x}px,${y - 6 - Math.abs(Math.sin(t * 2.6)) * 7}px)`; } }
     C.desenha();
   };
