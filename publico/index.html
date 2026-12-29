@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Café dos Devs</title>
+<meta name="description" content="Uma cafeteria virtual para estudar programação e inteligência artificial junto com outras pessoas.">
+<meta name="theme-color" content="#12332e">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="preload" href="fontes/baloo2-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body class="carregando">
+<canvas id="mundo" aria-label="A cafeteria vista de cima" tabindex="-1"></canvas>
+<div id="nomes" aria-hidden="true"></div>
+<div id="etiqueta" hidden></div>
+
+<main id="entrada" hidden>
+  <form id="criar" autocomplete="off">
+    <h1>Café dos Devs</h1>
+    <p class="lema">Escolha uma mesa, estude programação ou IA e volte amanhã.</p>
+    <label class="campo" for="nome">Seu nome<input id="nome" maxlength="16" minlength="2" required placeholder="Como te chamam?" autocomplete="nickname"></label>
+    <div id="opcoes"></div>
+    <p id="erro" role="alert" hidden></p>
+    <div class="botoes"><button type="button" id="sortear" class="leve">Sortear</button><button class="principal" id="entrar">Entrar na cafeteria</button></div>
+    <button type="button" class="link" id="tenho">Já tenho um código</button>
+    <label class="campo" id="campocodigo" for="codigo" hidden>Seu código<input id="codigo" maxlength="64" spellcheck="false"></label>
+  </form>
+</main>
+
+<div id="hud" hidden>
+  <section id="eu"><button id="perfil" aria-label="Abrir meu perfil"><b id="nv">1</b><span><strong id="meunome"></strong><small id="titulo"></small><i class="barra"><i id="xp"></i></i></span></button><div id="valores"><span id="seq" title="Dias seguidos de check-in"></span><span id="graos" title="Grãos para gastar no balcão e na lojinha"></span></div></section>
+  <section id="passo" aria-live="polite"></section>
+  <section id="missoes"></section>
+  <nav id="topo" aria-label="Opções"><span id="gente"></span><button id="btmusica"></button><button id="btajuda" aria-label="Ajuda"></button></nav>
+  <section id="timer" hidden></section>
+  <section id="quiz" aria-live="polite" hidden></section>
+  <section id="conversa"><div id="linhas" role="log" aria-label="Conversa"></div><form id="falar"><input id="fala" maxlength="200" placeholder="Enter para conversar" aria-label="Mensagem" autocomplete="off"><button aria-label="Enviar"></button></form></section>
+  <section id="acoes"></section>
+</div>
+<aside id="painel" role="dialog" aria-labelledby="ptitulo" hidden><header><h2 id="ptitulo" tabindex="-1"></h2><button id="fechar" aria-label="Fechar"></button></header><div id="corpo"></div></aside>
+<div id="avisos" aria-live="polite"></div>
+<div id="rede" role="status" hidden></div>
+<div id="carga"><p>Passando o café…</p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

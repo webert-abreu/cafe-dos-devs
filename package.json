@@ -1,0 +1,15 @@
+{
+  "name": "cafe-dos-devs",
+  "version": "1.0.0",
+  "description": "Uma cafeteria virtual para estudar programação e IA com outras pessoas, direto no navegador.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:webert-abreu/cafe-dos-devs",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node servidor.js",
+    "test": "node ferramentas/teste.js",
+    "figurantes": "node ferramentas/figurantes.js"
+  }
+}
