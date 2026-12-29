@@ -66,8 +66,19 @@ Se a pasta `publico/` for aberta de uma hospedagem de arquivos comum, o jogo ent
 | `MAX_PESSOAS` | `40` | lotação |
 | `FUSO` | `America/Sao_Paulo` | a hora em que o dia vira |
 | `DADOS` | `dados/cafe.json` | onde fica o progresso |
+| `ORIGENS` | nenhuma | outros sites que podem usar este servidor, separados por vírgula |
+| `SEGREDO` | desligado | texto longo e secreto; liga a cópia assinada do progresso no navegador de cada pessoa |
+| `PROXY` | desligado | `1` quando o servidor fica atrás da Cloudflare (é o caso da Render); limita as conexões por pessoa |
 
 Não há senha: cada pessoa recebe um código, guardado no navegador, que serve para entrar em outro aparelho. O servidor guarda só um resumo embaralhado desse código. Para abrir na internet, coloque atrás de um endereço com HTTPS.
+
+## Colocar na internet
+
+[![Publicar na Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/webert-abreu/cafe-dos-devs)
+
+O arquivo `render.yaml` já traz tudo para o plano gratuito da Render. Depois de publicar, escreva o endereço em `publico/js/endereco.js` e a página do GitHub Pages passa a conversar com ele. Se a sua página fica em outro lugar, troque `ORIGENS`.
+
+O plano gratuito dorme depois de 15 minutos sem ninguém, leva cerca de um minuto para acordar e apaga os arquivos quando dorme. Por isso, com `SEGREDO` ligado, o navegador de cada pessoa guarda uma cópia assinada do próprio progresso e devolve na volta. O mural e o placar recomeçam vazios, e o código para entrar em outro aparelho só vale enquanto o servidor lembrar da pessoa. Com um disco de verdade nada disso acontece.
 
 ## Como o visual funciona
 

@@ -4,7 +4,7 @@ import { livre, mede, noCaminho, rota } from './caminho.js';
 import { CARDAPIO, CONQUISTAS, TEMAS, arrumaAvatar, embalo, proximoEmbalo, sorteiaAvatar } from './regras.js';
 import { criaCena } from './cena.js';
 import { BARISTA, Pessoa } from './pessoas.js';
-import { conecta, guarda, temServidor } from './rede.js';
+import { achaServidor, conecta, guarda } from './rede.js';
 import { criaMusica, som } from './musica.js';
 import { $, avisa, criaPaineis, criador, graos, h, ico } from './interface.js';
 
@@ -66,7 +66,8 @@ const M = {
     $('#linhas').replaceChildren(); m.conversa.forEach(linha); $('#entrada').hidden = true; $('#hud').hidden = false; $('#rede').hidden = true; modo = 'jogo'; C.cam.quer = 8.6; C.zoom(1); C.segue(m.eu.x, 0, m.eu.z, 0, true); setTimeout(() => C.prepara(1).catch(() => {}), 4000); C.mural(J.mural); C.placar(J.placar, J.casa); mudaRoda(m.roda); hud(); mudaAcoes(); if (!m.perfil.total && !m.perfil.checkin && !guarda.le('viu')) { guarda.poe('viu', 1); paineis.abre('ajuda'); }
   },
   erro(m) { if (modo === 'jogo') { $('#rede').textContent = m.m + ' Recarregue para entrar de novo.'; $('#rede').hidden = false; return; } const e = $('#erro'); e.textContent = m.m; e.hidden = false; $('#entrar').disabled = false; if (m.codigo) guarda.poe('chave', ''); },
-  apagado() { for (const k of ['chave', 'nome', 'av', 'solo']) localStorage.removeItem('cafe:' + k); location.reload(); },
+  copia(m) { guarda.poe('copia', m.c); },
+  apagado() { for (const k of ['chave', 'copia', 'nome', 'av', 'solo']) localStorage.removeItem('cafe:' + k); location.reload(); },
   entrou(m) { gente.get(m.p.id)?.fim(); gente.set(m.p.id, new Alguem(m.p)); som.toca('clique'); hud(); }, saiu(m) { gente.get(m.id)?.fim(); gente.delete(m.id); hud(); },
   andar(m) { const g = gente.get(m.id); if (!g || g === eu) return; Object.assign(g, { an: m.an, x: m.x, z: m.z, alvo: null, vel: 0 }); g.p.raiz.position.set(m.x, alturaEm(m.an, m.x, m.z), m.z); },
   surpresa() { som.toca('certo'); avisa('Apareceu uma surpresa para você!'); }, premio(m) { som.toca(m.tipo === 'dourado' || m.carta && !m.repetida ? 'nivel' : 'moeda'); festa(eu, 1.6, 24); paineis.premio(m); }, conquista() {},
@@ -138,10 +139,15 @@ J.retrato = it => it.tipo === 'placa' ? h('div', { className: 'amostra nome ' + 
 // ---------- entrada ----------
 let desvio = 0, modo = 'entrada', prev = null, avatar = null;
 function previa(av, salvou) { if (modo === 'entrada') { prev?.veste(avatar, {}); return; } if (av) { eu.p.veste(av, eu.usa); J.vendo = true; } else if (J.vendo) { J.vendo = false; if (!salvou) eu.p.veste(eu.av, eu.usa); } } J.previa = previa;
-function telaEntrada(servidor) {
+function telaEntrada(achado) {
+  let servidor = achado.url ?? null, pronto = !achado.espera, querendo = false; // o servidor pode estar acordando enquanto a pessoa escolhe quem vai ser
   avatar = guarda.le('av') ? arrumaAvatar(guarda.le('av')) : sorteiaAvatar(); $('#nome').value = guarda.le('nome', ''); prev = new Pessoa(avatar, {}); C.retrato(prev); const c = criador(avatar, () => { previa(); prev.pronta?.then(() => prev?.emote('acenar')); }); $('#opcoes').replaceChildren(c.cx); $('#sortear').onclick = () => c.sorteia(); $('#entrada').hidden = false; if (guarda.le('chave')) $('#tenho').hidden = true;
   $('#tenho').onclick = () => { $('#campocodigo').hidden = false; $('#tenho').hidden = true; $('#codigo').focus(); }; if (!toque) $('#nome').focus();
-  $('#criar').onsubmit = e => { e.preventDefault(); $('#erro').hidden = true; $('#entrar').disabled = true; som.abre(); J.musica.liga(); const cod = $('#codigo').value.trim(); net?.fecha(); net = conecta({ servidor, oi: () => ({ nome: guarda.le('nome') && eu ? guarda.le('nome') : $('#nome').value, av: eu ? eu.av : avatar, chave: cod && !eu ? cod : guarda.le('chave', ''), codigo: cod && !eu ? 1 : 0 }), aoReceber: m => { try { M[m.t]?.(m); } catch (x) { console.error(m.t, x); } }, aoCair: n => { $('#rede').textContent = n > 2 ? 'Sem conexão com a cafeteria. Tentando de novo…' : 'Reconectando…'; $('#rede').hidden = modo !== 'jogo'; if (modo !== 'jogo') { $('#erro').textContent = 'Não consegui falar com a cafeteria. Tentando de novo…'; $('#erro').hidden = false; } } }); J.solo = net.solo; J.manda = net.manda; };
+  const mostraEspera = setTimeout(() => { $('#acorda').hidden = pronto; }, 2500), acordou = () => { pronto = true; clearTimeout(mostraEspera); $('#acorda').hidden = true; };
+  achado.espera?.then(u => { if (pronto) return; servidor = u; acordou(); if (!u) { $('#erro').textContent = 'A cafeteria não acordou agora. Dá para entrar sozinho e tentar de novo mais tarde.'; $('#erro').hidden = false; $('#entrar').textContent = 'Entrar sozinho'; $('#entrar').disabled = false; } else if (querendo) entra(); });
+  $('#sozinho').onclick = () => { if (!$('#criar').reportValidity()) return; servidor = null; acordou(); som.abre(); J.musica.liga(); entra(); };
+  $('#criar').onsubmit = e => { e.preventDefault(); $('#erro').hidden = true; $('#entrar').disabled = true; som.abre(); J.musica.liga(); if (pronto) return entra(); querendo = true; $('#entrar').textContent = 'Acordando a cafeteria…'; $('#acorda').hidden = false; };
+  function entra() { $('#entrar').disabled = true; $('#entrar').textContent = 'Entrar na cafeteria'; const cod = $('#codigo').value.trim(); net?.fecha(); net = conecta({ servidor, oi: () => ({ nome: guarda.le('nome') && eu ? guarda.le('nome') : $('#nome').value, av: eu ? eu.av : avatar, chave: cod && !eu ? cod : guarda.le('chave', ''), codigo: cod && !eu ? 1 : 0, copia: servidor && !(cod && !eu) ? guarda.le('copia') ?? undefined : undefined }), aoReceber: m => { try { M[m.t]?.(m); } catch (x) { console.error(m.t, x); } }, aoCair: n => { $('#rede').textContent = n > 2 ? 'Sem conexão com a cafeteria. Tentando de novo…' : 'Reconectando…'; $('#rede').hidden = modo !== 'jogo'; if (modo !== 'jogo') { $('#erro').textContent = 'Não consegui falar com a cafeteria. Tentando de novo…'; $('#erro').hidden = false; } } }); J.solo = net.solo; J.manda = net.manda; };
 }
 
 // ---------- controles ----------
@@ -173,9 +179,9 @@ function mostraMusica(f) { $('#btmusica').replaceChildren(ico('nota'), h('span',
 
 // ---------- laço ----------
 async function comeca() {
-  C = await criaCena($('#mundo'), k => { $('#carga i').style.width = k * 100 + '%'; }); const servidor = await temServidor(); J.musica = criaMusica(() => net?.agora() ?? Date.now(), mostraMusica); paineis = criaPaineis(J); mostraMusica(null);
+  C = await criaCena($('#mundo'), k => { $('#carga i').style.width = k * 100 + '%'; }); const achado = await achaServidor(); J.musica = criaMusica(() => net?.agora() ?? Date.now(), mostraMusica); paineis = criaPaineis(J); mostraMusica(null);
   barista.p = new Pessoa({}, {}, BARISTA); C.cena.add(barista.p.raiz);
-  const etiqueta = controles(); telaEntrada(servidor); let antes = performance.now(), hora = 0; const fixo = new URLSearchParams(location.search).get('hora');
+  const etiqueta = controles(); telaEntrada(achado); let antes = performance.now(), hora = 0; const fixo = new URLSearchParams(location.search).get('hora');
   const quadro = agora => { requestAnimationFrame(quadro); const dt = Math.min(.05, (agora - antes) / 1000), t = agora / 1000; C.mede((agora - antes) / 1000); antes = agora; if ((hora -= dt) < 0) { hora = 20; const d = new Date(); C.hora(fixo ? +fixo : d.getHours() + d.getMinutes() / 60); }
     animaBarista(dt, t); C.atualiza(dt, t);
     barista.p.raiz.visible = modo === 'jogo' && !C.andar; if (modo === 'entrada') { prev.raiz.rotation.y = .18 + Math.sin(t * .5) * .3; prev.anima(dt, t, 0); }

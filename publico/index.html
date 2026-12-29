@@ -27,6 +27,7 @@ addEventListener('error', () => { const s = sessionStorage, k = 'cafe:recarga'; 
     <label class="campo" for="nome">Seu nome<input id="nome" maxlength="16" minlength="2" required placeholder="Como te chamam?" autocomplete="nickname"></label>
     <div id="opcoes"></div>
     <p id="erro" role="alert" hidden></p>
+    <p id="acorda" role="status" hidden>A cafeteria está acordando, pode levar 1 minuto. <button type="button" class="link" id="sozinho">Entrar sozinho agora</button></p>
     <div class="botoes"><button type="button" id="sortear" class="leve">Sortear</button><button class="principal" id="entrar">Entrar na cafeteria</button></div>
     <button type="button" class="link" id="tenho">Já tenho um código</button>
     <label class="campo" id="campocodigo" for="codigo" hidden>Seu código<input id="codigo" maxlength="64" spellcheck="false"></label>

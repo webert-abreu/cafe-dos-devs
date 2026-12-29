@@ -23,7 +23,7 @@ h1 { font-size: 42px; line-height: 1; font-weight: 700; color: var(--ouro); lett
 #opcoes { overflow: auto; min-height: 0; margin: 0 -10px; padding: 0 10px; scrollbar-width: thin; scrollbar-color: var(--fundo3) transparent; } 
 .criador { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 3px; }
 .criador button { display: grid; gap: 3px; justify-items: center; padding: 4px 4px 6px; background: var(--fundo2); border-radius: 10px; font-size: 13px; font-weight: 600; } .criador img { width: 100%; height: auto; aspect-ratio: .92; object-fit: cover; object-position: 50% 12%; border-radius: 7px; background: #3a2b21; display: block; } .criador button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--ouro); background: var(--fundo3); }
-#erro { color: #ffc3b5; font-weight: 600; } #tenho { align-self: center; }
+#erro { color: #ffc3b5; font-weight: 600; } #tenho { align-self: center; } #acorda { color: var(--suave); } #acorda .link { padding: 0; }
 
 /* nomes sobre as pessoas */
 #nomes { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }

@@ -2,6 +2,7 @@
 //   node servidor.js              só neste computador: http://localhost:51980
 //   REDE=1 node servidor.js       abre para a sua rede local
 //   PORT, HOST, DADOS, MAX_PESSOAS e FUSO também podem ser definidos
+//   Para a internet: ORIGENS, SEGREDO e PROXY (veja o README)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,8 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url)), RAIZ = path.join(AQUI
 const PORTA = Number(process.env.PORT || 51980);
 const HOST = process.env.HOST || (process.env.REDE ? '0.0.0.0' : '127.0.0.1');
 const MAX = Number(process.env.MAX_PESSOAS || 40);
+const ORIGENS = new Set((process.env.ORIGENS || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean)); // outros sites que podem usar este servidor
+const PROXY = !!process.env.PROXY, MAX_POR_IP = Math.max(4, Math.ceil(MAX / 2)); // atrás de um proxy dá para saber de onde a pessoa vem: ninguém ocupa a casa toda sozinho
 
 // ---------- dados: um JSON gravado no máximo a cada 2 segundos ----------
 const ARQ = path.resolve(process.env.DADOS || path.join(AQUI, 'dados', 'cafe.json'));
@@ -29,8 +32,22 @@ const gravar = () => { espera ??= setTimeout(salva, 2000); };
 // A chave fica só com a pessoa. No arquivo entra o hash dela.
 const resumo = c => crypto.createHash('sha256').update('cafe:' + c).digest('base64url').slice(0, 32);
 const identifica = chave => { const nova = !/^[\w-]{16,64}$/.test(chave), c = nova ? crypto.randomBytes(15).toString('base64url') : chave; return [resumo(c), c, nova]; };
-const casa = criaCasa({ dados, gravar, identifica, max: MAX, fuso: process.env.FUSO || 'America/Sao_Paulo', velocidade: Number(process.env.VELOCIDADE_TESTE || 1) });
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { casa.fecha(); salva(); process.exit(0); });
+// Em hospedagem que apaga os arquivos ao reiniciar, cada pessoa guarda uma cópia do próprio progresso.
+// A assinatura garante que ela volta como saiu daqui.
+const SEGREDO = process.env.SEGREDO || '', assina = t => crypto.createHmac('sha256', SEGREDO).update(t).digest('base64url');
+const lacre = SEGREDO.length < 16 ? null : {
+  fecha(pid, p) {
+    p.v = Date.now(); let t = JSON.stringify({ pid, p });
+    if (Buffer.byteLength(t) > 40000) t = JSON.stringify({ pid, p: { ...p, dias: Object.fromEntries(Object.entries(p.dias).sort(([a], [b]) => a < b ? -1 : 1).slice(-45)) } });
+    return assina(t) + '.' + t;
+  },
+  abre(pid, c) {
+    if (typeof c !== 'string' || c[43] !== '.') return null; const t = c.slice(44), a = Buffer.from(c.slice(0, 43)), b = Buffer.from(assina(t));
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null; const o = JSON.parse(t); return o.pid === pid ? o.p : null;
+  },
+};
+const casa = criaCasa({ dados, gravar, identifica, lacre, max: MAX, fuso: process.env.FUSO || 'America/Sao_Paulo', velocidade: Number(process.env.VELOCIDADE_TESTE || 1) });
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { casa.fecha(); salva(); for (const j of fios) j.fio.fecha(1012); setTimeout(() => process.exit(0), 700); });
 
 // ---------- arquivos ----------
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
@@ -38,7 +55,7 @@ const comprimidos = new Map();
 const servidor = http.createServer((req, res) => {
   let u;
   try { u = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
-  if (u === '/saude') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, pessoas: casa.gente.size })); return; }
+  if (u === '/saude') { const o = req.headers.origin; res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', vary: 'origin', ...(ORIGENS.has(o) && { 'access-control-allow-origin': o }) }).end(JSON.stringify({ ok: true, pessoas: casa.gente.size })); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   if (u.endsWith('/')) u += 'index.html';
   const arq = path.join(RAIZ, path.normalize(u));
@@ -74,9 +91,9 @@ const servidor = http.createServer((req, res) => {
 // ---------- WebSocket (RFC 6455, o necessário) ----------
 class Fio {
   constructor(sock, aoTexto, aoFechar) {
-    this.s = sock; this.b = Buffer.alloc(0); this.vivo = true; this.aberto = true;
+    this.s = sock; this.b = Buffer.alloc(0); this.vivo = true; this.aberto = true; this.max = 49152; this.partes = null; // a primeira mensagem pode trazer a cópia do progresso
     sock.setNoDelay(true);
-    sock.on('data', d => { this.b = Buffer.concat([this.b, d]); if (this.b.length > 65536) return this.fecha(1009); this.le(aoTexto); });
+    sock.on('data', d => { this.b = Buffer.concat([this.b, d]); if (this.b.length > 131072) return this.fecha(1009); this.le(aoTexto); });
     const fim = () => { if (this.aberto !== null) { this.aberto = null; aoFechar(); } };
     sock.on('end', () => sock.destroy()); sock.on('close', fim); sock.on('error', () => sock.destroy());
   }
@@ -85,14 +102,17 @@ class Fio {
       const b0 = this.b[0], b1 = this.b[1]; let n = b1 & 127, i = 2;
       if (!(b1 & 128) || (b0 & 0x70)) return this.fecha(1002);
       if (n === 126) { if (this.b.length < 4) return; n = this.b.readUInt16BE(2); i = 4; } else if (n === 127) return this.fecha(1009);
-      if (n > 4096) return this.fecha(1009);
+      if (n > this.max) return this.fecha(1009);
       if (this.b.length < i + 4 + n) return;
       const mk = this.b.subarray(i, i + 4), d = Buffer.from(this.b.subarray(i + 4, i + 4 + n));
       for (let k = 0; k < n; k++) d[k] ^= mk[k & 3];
       this.b = this.b.subarray(i + 4 + n);
       const op = b0 & 15; this.vivo = true;
       if (op === 8) return this.fecha(1000);
-      if (op === 9) this.quadro(10, d); else if (op === 1 && (b0 & 128)) aoTexto(d.toString('utf8')); else if (op !== 10) return this.fecha(1003);
+      if (op === 9) this.quadro(10, d); else if (op === 1 || op === 0) { // texto, inteiro ou em pedaços
+        if ((op === 1) === !!this.partes) return this.fecha(1002); (this.partes ??= []).push(d); if (this.partes.reduce((s, x) => s + x.length, 0) > this.max) return this.fecha(1009);
+        if (b0 & 128) { const t = Buffer.concat(this.partes).toString('utf8'); this.partes = null; aoTexto(t); }
+      } else if (op !== 10) return this.fecha(1003);
     }
   }
   quadro(op, d) {
@@ -110,11 +130,12 @@ servidor.on('upgrade', (req, sock) => {
   const nega = c => sock.end(`HTTP/1.1 ${c}\r\nConnection: close\r\n\r\n`), chave = req.headers['sec-websocket-key'];
   if (req.url !== '/ws' || !chave || (req.headers.upgrade || '').toLowerCase() !== 'websocket') return nega('400 Bad Request');
   let origem = ''; try { origem = new URL(req.headers.origin).host; } catch {}
-  if (origem !== req.headers.host) return nega('403 Forbidden'); // só a nossa própria página
+  if (origem !== req.headers.host && !ORIGENS.has(req.headers.origin)) return nega('403 Forbidden'); // só a nossa própria página e as da lista
+  const ip = PROXY ? req.headers['cf-connecting-ip'] || '' : ''; if (ip && [...fios].filter(j => j.ip === ip).length >= MAX_POR_IP) return nega('429 Too Many Requests');
   if (fios.size >= MAX * 2) return nega('503 Service Unavailable');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + crypto.createHash('sha1').update(chave + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64') + '\r\n\r\n');
-  const j = { id: 0, manda: o => j.fio.manda(o), fecha: c => j.fio.fecha(c) };
-  j.fio = new Fio(sock, t => { let m; try { m = JSON.parse(t); } catch { return; } if (m && typeof m === 'object') casa.recebe(j, m); }, () => { fios.delete(j); casa.sai(j); });
+  const j = { id: 0, ip, manda: o => j.fio.manda(o), fecha: c => j.fio.fecha(c) };
+  j.fio = new Fio(sock, t => { let m; try { m = JSON.parse(t); } catch { return; } if (m && typeof m === 'object') casa.recebe(j, m); if (j.id) j.fio.max = 4096; }, () => { fios.delete(j); casa.sai(j); });
   fios.add(j); setTimeout(() => { if (!j.id) j.fio.fecha(1008); }, 20000).unref();
 });
 setInterval(() => { for (const j of fios) { if (!j.fio.vivo) { j.fio.s.destroy(); continue; } j.fio.vivo = false; j.fio.quadro(9, Buffer.alloc(0)); } }, 25000).unref();

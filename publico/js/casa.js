@@ -16,8 +16,9 @@ const sorteia = l => { for (let i = l.length - 1; i > 0; i--) { const k = Math.f
 /**
  * dados: { pessoas: {}, mural: [] }   gravar(): avisa que algo mudou
  * identifica(chave) devolve [idSecreto, chave]; no servidor o id é um hash, para o arquivo não guardar a chave.
+ * lacre, opcional: fecha(id, perfil) assina uma cópia do progresso para a pessoa guardar; abre(id, cópia) confere e devolve.
  */
-export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso = 'America/Sao_Paulo', velocidade = 1 }) {
+export function criaCasa({ dados, gravar = () => {}, identifica, lacre = null, max = 40, fuso = 'America/Sao_Paulo', velocidade = 1 }) {
   dados.pessoas ??= {}; dados.mural ??= []; dados.casa ??= {};
   // quem só passou uma vez, sem estudar nada, sai do arquivo depois de 60 dias
   const corte = somaDias(new Date().toISOString().slice(0, 10), -60);
@@ -48,7 +49,13 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
     return { ...resto, nivel: nivel(p.xp), seq: viva ? p.seq : 0, hoje: { ...d, min: Math.floor(d.min) }, dia: h, semana: Math.floor(daSemana(p)), baus: p.baus?.ini === segundaDe(h) ? p.baus.n : 0, checkin: d.checkin ?? null, missoes: missoesDe(h).map(m => ({ id: m.id, nome: m.nome, n: m.n, tem: Math.min(m.n, Math.floor(d[m.campo] || 0)), feita: d.feitas.includes(m.id) })),
       calendario: Array.from({ length: 28 }, (_, i) => { const q = somaDias(h, i - 27), v = dias[q]; return { d: q, c: !!v?.checkin, min: Math.floor(v?.min || 0) }; }) };
   }
-  const mandaPerfil = j => { premia(j); j.manda({ t: 'perfil', p: perfilPara(j.p) }); };
+  const mandaPerfil = j => { premia(j); j.manda({ t: 'perfil', p: perfilPara(j.p) }); copia(j); };
+  // a cópia segue na hora quando importa e, no resto do tempo, no máximo uma vez por minuto
+  function copia(j, ja = false) {
+    if (!lacre || (j.copiando && !ja)) return; clearTimeout(j.copiando); j.copiando = null;
+    const vai = () => { j.copiando = null; if (!gente.has(j.id)) return; j.copiou = Date.now(); j.manda({ t: 'copia', c: lacre.fecha(j.pid, j.p) }); };
+    if (ja) return vai(); j.copiando = setTimeout(vai, Math.max(3000, 60000 - (Date.now() - (j.copiou ?? 0))) / velocidade); j.copiando.unref?.();
+  }
   // o que os outros enxergam
   const publico = j => ({ id: j.id, nome: j.nome, av: j.p.av, usa: j.p.usa, n: nivel(j.p.xp).n, an: j.an, x: j.x, z: j.z, r: j.r, a: j.a, s: j.s, foco: j.foco ? { ini: j.foco.ini, fim: j.foco.fim, tema: j.foco.tema, base: j.foco.base } : null, xic: j.xic });
 
@@ -92,7 +99,7 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
     if (f.min >= 1) j.embalo = { min: Math.round((f.base + f.min) * 100) / 100, ate: Date.now() + ESPERA_EMBALO * 60000 / velocidade };
     j.ultimaSessao = { min: Math.round(f.min), tema: f.tema, contou: false };
     j.manda({ t: 'fimfoco', min: Math.floor(f.min + .02), meta: f.meta, cheio, xp: f.ganhoXp + extra, graos: f.ganhoGraos + extra, junto: f.junto, embalo: Math.round((f.base + f.min) * 100) / 100, motivo });
-    todos({ t: 'foco', id: j.id, foco: null }); todos({ t: 'casa', casa: resumoCasa(), placar: placar() }); mandaPerfil(j);
+    todos({ t: 'foco', id: j.id, foco: null }); todos({ t: 'casa', casa: resumoCasa(), placar: placar() }); mandaPerfil(j); copia(j, true);
   }
 
   // ---------- Roda de Perguntas ----------
@@ -130,7 +137,7 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
     const nome = limpa(m.nome, 16); if (nome.length < 2) return j.manda({ t: 'erro', m: 'Escolha um nome com pelo menos 2 letras.' });
     if (gente.size >= max) return j.manda({ t: 'erro', m: 'A cafeteria está lotada. Tente daqui a pouco.' });
     const [id, chave, nova] = identifica(typeof m.chave === 'string' ? m.chave.trim().slice(0, 64) : '');
-    let p = dados.pessoas[id];
+    let p = dados.pessoas[id]; const guardada = lacre?.abre(id, m.copia); if (guardada && (guardada.v || 0) > (p?.v ?? (p ? Infinity : 0))) p = dados.pessoas[id] = guardada;
     if (!p && m.codigo) return j.manda({ t: 'erro', m: 'Não achei esse código. Confira se copiou inteiro.', codigo: true });
     const antigo = [...gente.values()].find(o => o.pid === id); if (antigo) { antigo.manda({ t: 'erro', m: 'Você entrou em outra janela.' }); sai(antigo); antigo.fecha?.(); }
     if (!p) p = dados.pessoas[id] = novoPerfil();
@@ -138,9 +145,9 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
     completa(p); p.nome = n; p.av = arrumaAvatar(m.av); p.visto = hoje(); for (const d of Object.keys(p.dias).sort().slice(0, -120)) delete p.dias[d];
     Object.assign(j, { id: proximo++, pid: id, p, nome: n, an: 0, falta: entre(...PRIMEIRA_SURPRESA), embalo: null, x: ENTRADA.x + Math.random() * .8 - .4, z: ENTRADA.z, r: ENTRADA.r, a: 0, s: -1, foco: null, xic: null, bonus: null });
     j.manda({ t: 'bemvindo', id: j.id, chave: nova || chave ? chave : undefined, agora: Date.now(), eu: publico(j), gente: [...gente.values()].map(publico), conversa, perfil: perfilPara(p), casa: resumoCasa(), placar: placar(), mural: notas(), roda: estadoRoda() });
-    todos({ t: 'entrou', p: publico(j) }); gente.set(j.id, j); aviso(`${n} entrou na cafeteria`); gravar();
+    todos({ t: 'entrou', p: publico(j) }); gente.set(j.id, j); aviso(`${n} entrou na cafeteria`); copia(j, true); gravar();
   }
-  function sai(j) { if (!j.id || !gente.has(j.id)) return; encerra(j, 'saiu'); gente.delete(j.id); todos({ t: 'saiu', id: j.id }); aviso(`${j.nome} foi embora`); }
+  function sai(j) { if (!j.id || !gente.has(j.id)) return; encerra(j, 'saiu'); clearTimeout(j.copiando); gente.delete(j.id); todos({ t: 'saiu', id: j.id }); aviso(`${j.nome} foi embora`); }
 
   const ACOES = {
     p(j, m) { if (j.s >= 0) return; const S = SALAS[j.an], x = num(m.x, S.x0, S.x1), z = num(m.z, S.z0, S.z1), r = num(m.r, -10, 10); if (x === null || z === null || r === null) return; j.x = x; j.z = z; j.r = r; j.a = m.a ? 1 : 0; j.mexeu = true; },
@@ -207,5 +214,5 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
   const passos = setInterval(() => { const l = []; for (const j of gente.values()) if (j.mexeu) { l.push([j.id, j.x, j.z, j.r, j.a]); j.mexeu = false; } if (l.length) todos({ t: 'ps', l }); }, 100);
   const minutos = setInterval(() => { let algum = false; for (const j of gente.values()) if (j.foco) { credita(j); algum = true; } if (algum) todos({ t: 'casa', casa: resumoCasa(), placar: placar() }); }, 20000 / velocidade);
   passos.unref?.(); minutos.unref?.();
-  return { recebe, sai, gente, fecha() { clearInterval(passos); clearInterval(minutos); relogios.forEach(clearTimeout); for (const j of gente.values()) encerra(j, 'fechou'); } };
+  return { recebe, sai, gente, fecha() { clearInterval(passos); clearInterval(minutos); relogios.forEach(clearTimeout); for (const j of gente.values()) { encerra(j, 'fechou'); copia(j, true); } } };
 }

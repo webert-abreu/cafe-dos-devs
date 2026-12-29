@@ -1,0 +1,25 @@
+# Coloca o servidor no ar na Render (plano gratuito). Veja "Colocar na internet" no README.
+services:
+  - type: web
+    name: cafe-dos-devs
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: node --version
+    startCommand: node servidor.js
+    healthCheckPath: /saude
+    buildFilter:
+      paths: [servidor.js, package.json, render.yaml, publico/js/**]
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: 0.0.0.0
+      - key: PROXY
+        value: "1"
+      - key: MAX_PESSOAS
+        value: "40"
+      - key: ORIGENS
+        value: https://webert-abreu.github.io
+      - key: SEGREDO
+        generateValue: true
