@@ -20,8 +20,14 @@ jobs:
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # Cada publicação fica numa pasta própria: o navegador guarda arquivos por alguns minutos e, sem isso, misturaria a versão velha com a nova.
+      - run: |
+          V=v-${GITHUB_SHA::10}
+          mkdir site && cp -r publico "site/$V" && mv "site/$V/index.html" site/index.html
+          sed -i "s|<meta charset=\"utf-8\">|&\n<base href=\"$V/\">|" site/index.html
+          grep -q "<base href=\"$V/\">" site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: publico
+          path: site
       - id: pages
         uses: actions/deploy-pages@v4

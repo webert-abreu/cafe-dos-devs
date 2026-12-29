@@ -9,6 +9,8 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="preload" href="cenario/luz0.webp" as="fetch" crossorigin>
 <link rel="stylesheet" href="estilo.css">
+<script>// se um arquivo não carregar na abertura, tenta de novo uma vez
+addEventListener('error', () => { const s = sessionStorage, k = 'cafe:recarga'; if (document.body?.classList.contains('carregando') && Date.now() - (s.getItem(k) || 0) > 60000) { s.setItem(k, Date.now()); location.reload(); } }, true);</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
 <body class="carregando">
