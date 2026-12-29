@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { material, luzEm, novaLuz } from './luz.js';
 import { pacote, textura } from './pacote.js';
-import { geoXicara, notebook, enfeite, vapor } from './objetos.js';
+import { geoXicara, livroAberto, notebook, enfeite, vapor } from './objetos.js';
 import { ELENCO } from './regras.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), modelos = new Map(), movimentos = {}, UMA_VEZ = new Set(['acenar', 'rir', 'palmas']), DURA = { acenar: 4, rir: 6, palmas: 5, dancar: 9 };
@@ -70,11 +70,13 @@ export class Pessoa {
   _gira(o, de, ate, alvo) { q1.setFromUnitVectors(v1.copy(ate).sub(de).normalize(), v2.copy(alvo).sub(de).normalize()); o.getWorldQuaternion(q2).premultiply(q1); o.parent.getWorldQuaternion(q3).invert(); o.quaternion.copy(q3.multiply(q2)); o.updateMatrixWorld(true); }
 
   // ---------- lugar, notebook, xícara e enfeite ----------
-  sentaEm(s) { this.assento = s; this.e = null; if (!s) { this.mostraNote(false); this.toca('parado', .5); } else this.toca(s.colo ? 'relax' : this.pose, .6); this.arruma(); this.mostraEnfeite(); }
+  sentaEm(s) { this.assento = s; this.e = null; if (!s) { this.mostraEstudo(false); this.toca('parado', .5); } else this.toca(this.jeito(), .6); this.arruma(); this.mostraEnfeite(); }
+  jeito() { return this.assento.colo ? 'respira' : this.pose; } // no estofado, uma postura quieta: a outra se debruça e parece agoniada
   alt() { return this.assento?.y ?? 0; }
-  lugar(que, v) { const s = this.assento, y = s.colo ? .66 : s.mesaY; return que === 'note' ? v.set(0, y, s.colo ? .4 : s.frente + .02) : que === 'xic' ? (s.colo ? v.set(-.2, .7, .34) : v.set(-.27, y, s.frente - .02)) : v.set(.29, y, s.frente + .12); }
+  lugar(que, v) { const s = this.assento, y = s.colo ? .66 : s.mesaY; return que === 'note' ? s.colo ? v.set(0, .95, .4) : v.set(0, y, s.frente + .02) : que === 'xic' ? (s.colo ? v.set(-.2, .7, .34) : v.set(-.27, y, s.frente - .02)) : v.set(.29, y, s.frente + .12); }
   arruma() { const s = this.assento; if (this.note) { this.note.visible = !!s && this.estuda; if (s) this.lugar('note', this.note.position); } if (this.xic && s) this.lugar('xic', this.xic.position); if (this.enf && s) this.lugar('enf', this.enf.position); }
-  mostraNote(on) { this.estuda = !!on; if (on && !this.note) { this.note = notebook(this.L); this.raiz.add(this.note); } this.arruma(); }
+  // na mesa a pessoa usa o notebook; no sofá e na poltrona, lê um livro
+  mostraEstudo(on) { this.estuda = !!on; const que = this.assento?.colo ? 'livro' : 'note'; if (on && this.noteQue !== que) { this.note?.removeFromParent(); this.noteQue = que; this.note = que === 'livro' ? livroAberto(this.L) : notebook(this.L); this.raiz.add(this.note); } if (this.assento && this.nome !== this.jeito()) this.toca(this.jeito(), .8); this.arruma(); }
   daXicara(id) { this.xic?.removeFromParent(); this.xic = null; if (id) { this.xic = new THREE.Mesh(geoXicara(id), this.louca ??= material({ cores: true, brilho: .9, L: this.L })); this.raiz.add(this.xic); this.gole = 1.5; this.naMao = 0; } this.arruma(); }
   mostraEnfeite() { const id = this.assento && !this.assento.colo ? this.usa.mesa : null; if (id === this.enfId) return; this.enfId = id; this.enf?.removeFromParent(); this.enf = null; if (id) enfeite(id, this.L).then(m => { if (this.enfId !== id || this.morta) return; this.enf = m; this.raiz.add(m); this.arruma(); }).catch(() => {}); }
 
@@ -92,7 +94,10 @@ export class Pessoa {
   // as mãos: teclado, xícara na mesa, xícara na mão, trabalho no balcão
   maos(dt, t, vel) {
     const s = this.assento, R = this.raiz, quer = { L: 0, R: 0 }, A = this.alvos; let bebe = 0; const mundo = (v, x, y, z) => R.localToWorld(v.set(x, y, z)); R.updateMatrixWorld(true);
-    if (s && this.estuda && !this.e) { const n = this.note.position, d = this.digita = (Math.sin(t * .7 + this.fase) + Math.sin(t * 1.9 + this.fase * 2)) > -.7 ? 1 : 0; for (const [l, x, f] of [['L', .085, 0], ['R', -.085, 2.1]]) { quer[l] = 1; mundo(A[l], n.x + x + Math.sin(t * 5.3 + f) * .012 * d, n.y + .075 + Math.max(0, Math.sin(t * 13 + f)) * .012 * d, n.z - .13 + Math.sin(t * 4.1 + f) * .008 * d); } }
+    const le = s?.colo && this.estuda; if (le && !this.e) { // segura o livro pelos lados e de vez em quando vira a página
+      const n = this.note.position, v = (t * .11 + this.fase) % 1, vira = v < .09 ? Math.sin(v / .09 * Math.PI) : 0; this.digita = 0; quer.L = quer.R = 1; mundo(A.L, n.x + .19, n.y - .015, n.z - .06); mundo(A.R, n.x - .19 + vira * .2, n.y - .015 + vira * .1, n.z - .06 - vira * .06); this.note.vira?.(v < .09 ? v / .09 : 0);
+    }
+    if (s && this.estuda && !le && !this.e) { const n = this.note.position, d = this.digita = (Math.sin(t * .7 + this.fase) + Math.sin(t * 1.9 + this.fase * 2)) > -.7 ? 1 : 0; for (const [l, x, f] of [['L', .085, 0], ['R', -.085, 2.1]]) { quer[l] = 1; mundo(A[l], n.x + x + Math.sin(t * 5.3 + f) * .012 * d, n.y + .075 + Math.max(0, Math.sin(t * 13 + f)) * .012 * d, n.z - .13 + Math.sin(t * 4.1 + f) * .008 * d); } }
     if (this.trabalha) for (const [l, x, f] of [['L', .15, 0], ['R', -.15, 2]]) { quer[l] = 1; mundo(A[l], x + Math.sin(t * 1.7 + f) * .05, 1.1 + Math.sin(t * 2.1 + f) * .05, .42); }
     if (this.xic && !this.e) { this.gole -= dt; const g = 2.9, k = this.gole < 0 ? -this.gole : -1; if (k > g) this.gole = 9 + Math.random() * 14; bebe = k < 0 ? 0 : suave(entre(k / .8, 0, 1)) * (1 - suave(entre((k - 2) / .8, 0, 1))); const mao = s ? (k >= 0 ? entre(Math.min(k / .5, (g - k) / .5), 0, 1) : 0) : 1;
       if (s) this.lugar('xic', T1); else T1.set(-.17, 1.1, .3); const cab = this.ossos.Bip01_Head; T2.setFromMatrixPosition(cab.matrixWorld); R.worldToLocal(T2); T2.x -= .01; T2.y -= .005; T2.z += .17; T3.copy(T1).lerp(T2, bebe); T3.y += Math.sin(bebe * Math.PI) * .03; this.xic.position.copy(T3); this.xic.rotation.set(-bebe * .7, 0, 0); this.xic.visible = !(this.e && !s); if (mao > 0) { quer.R = Math.max(quer.R * (1 - mao), mao); mundo(T2, T3.x - .045, T3.y + .05, T3.z - .05); A.R.lerp(T2, this.estuda && s ? mao : 1); }

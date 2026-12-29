@@ -1,4 +1,6 @@
 // Regras do jogo: níveis, recompensas, missões, loja e cardápio. Só números e funções puras.
+import { ALBUM } from './album.js';
+
 export const XP_MINUTO = 2, GRAO_MINUTO = 1, METAS = [15, 25, 50, 90], META_CASA = 120, SELOS = 7;
 
 const base = n => 40 * (n - 1) + 15 * (n - 1) * (n - 2); // xp total para chegar ao nível n
@@ -17,6 +19,47 @@ const MISSOES = [
 export const PREMIO_MISSAO = 15;
 export const numeroDoDia = dia => Math.round(Date.parse(dia + 'T12:00:00Z') / 864e5);
 export const missoesDe = dia => { const n = numeroDoDia(dia); return MISSOES.map((g, i) => g[(n + i * 2) % g.length]); };
+
+// ---------- embalo: quanto mais tempo seguido, mais cada minuto vale ----------
+export const EMBALO = [[0, 0], [5, 10], [10, 20], [20, 35], [40, 50]]; // [a partir do minuto, +%]
+export const ESPERA_EMBALO = 10; // minutos de pausa que o embalo aguenta
+export const embalo = min => EMBALO.findLast(e => min >= e[0])[1];
+export const proximoEmbalo = min => EMBALO.find(e => e[0] > min) ?? null;
+export function embaloEntre(a, b) { if (b <= a) return embalo(a); let s = 0; EMBALO.forEach(([de, pct], i) => { const ate = EMBALO[i + 1]?.[0] ?? Infinity; s += Math.max(0, Math.min(b, ate) - Math.max(a, de)) * pct; }); return s / (b - a); }
+
+// ---------- surpresas: aparecem enquanto você estuda e ficam guardadas até abrir ----------
+export const MAX_SURPRESAS = 12, PRIMEIRA_SURPRESA = [3, 6], PROXIMA_SURPRESA = [6, 11], REPETIDA = 6;
+export function sorteiaPremio(album, r = Math.random) {
+  const k = r(), graos = (a, b) => a + Math.floor(r() * (b - a + 1));
+  if (k < .55) { const faltam = ALBUM.filter(c => !album.includes(c.id)), l = faltam.length && r() < .75 ? faltam : ALBUM, c = l[Math.floor(r() * l.length)], repetida = album.includes(c.id); return { tipo: 'carta', carta: c.id, repetida, graos: repetida ? REPETIDA : 0, xp: repetida ? 0 : 10 }; }
+  if (k < .86) return { tipo: 'graos', graos: graos(6, 18), xp: 0 }; if (k < .96) return { tipo: 'xp', graos: 0, xp: 30 }; return { tipo: 'dourado', graos: 60, xp: 0 };
+}
+
+// ---------- baús da semana ----------
+export const BAUS = [[60, 20], [150, 40], [300, 80]]; // [minutos na semana, grãos]; cada baú também traz uma surpresa
+
+// ---------- conquistas: "tem" olha o perfil e diz quanto já foi ----------
+const c = (p, k) => p.cont?.[k] ?? 0, completas = p => Object.values(p.licoes).filter(n => n === 3).length;
+export const CONQUISTAS = [
+  { id: 'gole', nome: 'Primeiro gole', nota: 'Faça um check-in', n: 1, graos: 10, tem: p => p.melhor },
+  { id: 'degrau', nome: 'Primeiro degrau', nota: 'Suba até a biblioteca', n: 1, graos: 10, tem: p => c(p, 'subiu') },
+  { id: 'hora', nome: 'Uma hora e um café', nota: 'Some 60 minutos de estudo', n: 60, graos: 30, tem: p => p.total },
+  { id: 'embalo', nome: 'No embalo', nota: 'Chegue a 40 minutos seguidos', n: 40, graos: 60, tem: p => c(p, 'embalo') },
+  { id: 'tres', nome: 'Cliente da casa', nota: 'Três dias seguidos de check-in', n: 3, graos: 30, tem: p => p.melhor },
+  { id: 'sete', nome: 'Mesa cativa', nota: 'Sete dias seguidos', n: 7, graos: 80, tem: p => p.melhor },
+  { id: 'trinta', nome: 'Dono da chave', nota: 'Trinta dias seguidos', n: 30, graos: 400, tem: p => p.melhor },
+  { id: 'dez', nome: 'Dez horas de casa', nota: 'Some 600 minutos', n: 600, graos: 150, tem: p => p.total },
+  { id: 'cinquenta', nome: 'Cinquenta horas', nota: 'Some 3000 minutos', n: 3000, graos: 500, tem: p => p.total },
+  { id: 'licoes', nome: 'Rato de biblioteca', nota: 'Feche 5 lições', n: 5, graos: 50, tem: completas },
+  { id: 'todas', nome: 'Leu tudo', nota: 'Feche as 16 lições', n: 16, graos: 200, tem: completas },
+  { id: 'desafio', nome: 'Compilou!', nota: 'Resolva um desafio de código', n: 1, graos: 20, tem: p => c(p, 'des') },
+  { id: 'desafios', nome: 'Mão na massa', nota: 'Resolva 7 desafios', n: 7, graos: 100, tem: p => c(p, 'des') },
+  { id: 'roda', nome: 'Pé quente', nota: 'Acerte 10 perguntas na Roda', n: 10, graos: 40, tem: p => c(p, 'rod') },
+  { id: 'mural', nome: 'Quem ensina aprende', nota: 'Deixe 5 bilhetes no mural', n: 5, graos: 50, tem: p => c(p, 'dia') },
+  { id: 'paladar', nome: 'Paladar apurado', nota: 'Prove as 6 bebidas da casa', n: 6, graos: 50, tem: p => p.provou?.length ?? 0 },
+  { id: 'juntos', nome: 'Boa companhia', nota: 'Estude 60 minutos com alguém na mesa', n: 60, graos: 60, tem: p => c(p, 'junto') },
+  { id: 'album', nome: 'Álbum completo', nota: 'Junte as 24 figurinhas', n: 24, graos: 300, tem: p => p.album?.length ?? 0 },
+];
 
 // ---------- balcão ----------
 export const CARDAPIO = [

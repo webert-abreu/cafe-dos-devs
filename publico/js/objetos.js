@@ -36,3 +36,17 @@ export function notebook(L) { if (!base) prepara(); const g = new THREE.Group();
 const enfeites = new Map(), ARQ = { pato: 'pato', suculenta: 'suculenta', vaso: 'vaso', busto: 'busto' };
 function carrega(id) { if (!enfeites.has(id)) enfeites.set(id, (async () => { const { cab, le } = await pacote(`enfeites/${ARQ[id]}.bin`), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(le('pos', Float32Array), 3)); g.setAttribute('normal', new THREE.BufferAttribute(le('nor', Int8Array), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(le('uv', Float32Array), 2)); g.setIndex(new THREE.BufferAttribute(le('ind', Uint16Array), 1)); return { g, mapa: await textura(le('img', Uint8Array)), n: cab.n }; })().catch(e => { enfeites.delete(id); throw e; })); return enfeites.get(id); }
 export async function enfeite(id, L) { const { g, mapa } = await carrega(id), m = new THREE.Mesh(g, material({ mapa, corte: id === 'suculenta' ? .5 : 0, brilho: { pato: .8, vaso: 1.6 }[id] ?? .25, L })); m.rotation.y = Math.PI + .5; return m; }
+
+// livro aberto, para ler no sofá e na poltrona; vira(0..1) passa uma página
+let capa, folha, paginas; const CAPAS = ['#5b1f1c', '#22405a', '#2c4a35', '#6b4a1f'];
+export function livroAberto(L) {
+  if (!folha) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 360; const g = c.getContext('2d'); g.fillStyle = '#efe5cc'; g.fillRect(0, 0, 512, 360); const d = g.createLinearGradient(200, 0, 312, 0); d.addColorStop(0, 'rgba(90,60,30,0)'); d.addColorStop(.5, 'rgba(70,45,20,.55)'); d.addColorStop(1, 'rgba(90,60,30,0)'); g.fillStyle = d; g.fillRect(200, 0, 112, 360);
+    g.fillStyle = 'rgba(50,36,24,.75)'; for (const x of [34, 290]) for (let i = 0; i < 17; i++) if (x < 100 || i < 5 || i > 11) g.fillRect(x, 36 + i * 17, i % 6 === 5 ? 90 : 176 + (i * 37) % 14, 4); g.strokeStyle = 'rgba(50,36,24,.8)'; g.lineWidth = 3; g.strokeRect(300, 126, 164, 96); g.beginPath(); g.moveTo(320, 204); g.lineTo(356, 172); g.lineTo(392, 186); g.lineTo(444, 142); g.stroke();
+    paginas = new THREE.CanvasTexture(c); paginas.colorSpace = THREE.SRGBColorSpace; paginas.anisotropy = 4;
+    folha = new THREE.PlaneGeometry(.3, .21, 24, 1); const p = folha.attributes.position; for (let i = 0; i < p.count; i++) { const x = Math.abs(p.getX(i)) / .15; p.setZ(i, .03 * Math.sin(Math.min(1, x * 1.15) * Math.PI) * .75 + x * .022); } folha.computeVertexNormals(); folha.rotateX(-Math.PI / 2).rotateY(Math.PI);
+    capa = CAPAS.map(cor => { const b = new Molde(); for (const s of [-1, 1]) { b.add(caixa(.158, .006, .222, .003), [s * .078, .004, 0], { c: cor, r: [0, 0, s * .14] }); b.add(caixa(.148, .014, .208, .004), [s * .076, .014, 0], { c: '#d8cbaa', r: [0, 0, s * .14] }); } return b.geo(); });
+  }
+  const g = new THREE.Group(), m = material({ mapa: paginas, brilho: .1, L }), v = new THREE.Mesh(new THREE.PlaneGeometry(.145, .205).rotateX(-Math.PI / 2).translate(.0725, 0, 0), m); const f = new THREE.Mesh(folha, m); f.position.y = .012; v.position.y = .02; v.visible = false;
+  g.add(new THREE.Mesh(capa[Math.random() * 4 | 0], material({ cores: true, brilho: .3, L })), f, v); g.rotation.x = -.95; g.vira = k => { v.visible = k > 0; v.rotation.z = k * Math.PI; }; return g;
+}

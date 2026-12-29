@@ -29,9 +29,13 @@ Para chamar quem está na mesma rede, ligue com `REDE=1` e passe o endereço do 
 
 - **Check-in diário.** Diga o que vai estudar. Cada dia seguido aumenta a sequência, e sete check-ins completam o cartão fidelidade.
 - **Relógio de estudo.** Sessões de 15 a 90 minutos. Os minutos viram XP e grãos, e estudar com alguém na mesma mesa rende 20% a mais.
+- **Embalo.** Quanto mais tempo seguido, mais cada minuto vale, até 50% a mais. Uma pausa de até dez minutos não quebra o embalo.
+- **Surpresas e álbum.** Enquanto você estuda, aparecem surpresas com grãos, XP ou uma das 24 figurinhas sobre a história da computação.
+- **Conquistas e baús.** Dezoito conquistas para completar e três baús por semana, conforme os minutos estudados.
+- **Dois andares.** O salão tem mesas em L, cantos estofados e três sofás na lareira. A escada leva à biblioteca, com cabines de foco e poltronas.
 - **Trilhas.** Lições curtas de programação e de IA, com três perguntas cada.
 - **Desafio do dia.** Um exercício de JavaScript com editor e testes na hora. O código roda isolado, no navegador de quem escreveu.
-- **Roda de Perguntas.** Um quiz ao vivo em que a resposta é andar até o tapete certo.
+- **Roda de Perguntas.** Um quiz ao vivo em que a resposta é andar até o tapete certo, na biblioteca.
 - **Mural.** Terminou de estudar? Deixe um bilhete com o que aprendeu e receba palmas.
 - **Café e lojinha.** Os grãos compram bebidas que dão bônus, enfeites para a sua mesa e placas para o seu nome.
 
@@ -43,7 +47,10 @@ Para chamar quem está na mesma rede, ligue com `REDE=1` e passe o endereço do 
 | Usar o que está perto | `E` ou clique |
 | Conversar | `Enter` |
 | Gestos | `1` a `4` |
-| Aproximar | rodinha do mouse ou dois dedos |
+| Mover a tela | segure e arraste |
+| Zoom | rodinha do mouse, `+` e `-`, ou dois dedos |
+| Voltar a câmera para você | `C` |
+| Mudar de andar | clique na escada ou no botão Subir |
 
 ## Sem servidor
 
@@ -64,7 +71,7 @@ Não há senha: cada pessoa recebe um código, guardado no navegador, que serve 
 
 ## Como o visual funciona
 
-A cafeteria é uma imagem calculada com luz realista por um traçador de raios escrito para este projeto, guardada em três camadas (lâmpadas, dia e lareira) que se misturam conforme a hora. Junto vai a distância de cada ponto, então as pessoas passam por trás dos móveis de verdade. Só os personagens são 3D ao vivo, por isso o jogo roda em computador simples.
+Cada andar é uma imagem calculada com luz realista por um traçador de raios escrito para este projeto, guardada em três camadas (lâmpadas, dia e lareira) que se misturam conforme a hora. Junto vai a distância de cada ponto, então as pessoas passam por trás dos móveis de verdade. Só os personagens são 3D ao vivo, por isso o jogo roda em computador simples.
 
 ## Contribuir
 

@@ -48,8 +48,9 @@ vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (dot(n, v) < 0. $
 }
 
 // ---------- grade de sondas ----------
-let G = null, cru = null, soma = null;
-export function poeSondas(info, dados) { G = info; cru = dados; soma = new Float32Array(dados.length / 3); mistura(); }
+let G = null, cru = null, soma = null; const grades = []; // uma grade por andar
+export function poeSondas(an, info, dados) { grades[an] = [info, dados, new Float32Array(dados.length / 3)]; }
+export function usaSondas(an) { [G, cru, soma] = grades[an]; mistura(); }
 export function mistura() { if (!cru) return; const w = HORA.value, c = COR_DIA.value, p = [[w.x, w.y * c.r, w.z], [w.x, w.y * c.g, w.z], [w.x, w.y * c.b, w.z]], n = cru.length / 36; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) for (let e = 0; e < 4; e++) { let v = 0; for (let q = 0; q < 3; q++) v += cru[i * 36 + (q * 3 + k) * 4 + e] * p[k][q]; soma[i * 12 + k * 4 + e] = v; } }
 const O = new Float32Array(12);
 export function luzEm(x, y, z, L, forca = 1) { // L: três Vector4 (vermelho, verde, azul)

@@ -1,7 +1,7 @@
 // A sala: quem está, onde está, quanto estudou e o que ganhou.
 // Não sabe nada de rede. No servidor ela conversa por WebSocket; no modo solo, roda dentro do navegador.
-import { ASSENTOS, ENTRADA, RODA, SALA, tapeteEm } from './planta.js';
-import { CARDAPIO, GRAO_MINUTO, LOJA, META_CASA, METAS, MIN_BONUS, PREMIO_MISSAO, SELOS, TEMAS, XP_MINUTO, arrumaAvatar, missoesDe, nivel, numeroDoDia } from './regras.js';
+import { ASSENTOS, ENTRADA, RODA, SALAS, TRAJETO, tapeteEm } from './planta.js';
+import { BAUS, CARDAPIO, CONQUISTAS, ESPERA_EMBALO, MAX_SURPRESAS, PRIMEIRA_SURPRESA, PROXIMA_SURPRESA, GRAO_MINUTO, LOJA, META_CASA, METAS, MIN_BONUS, PREMIO_MISSAO, SELOS, TEMAS, XP_MINUTO, arrumaAvatar, embaloEntre, missoesDe, nivel, numeroDoDia, sorteiaPremio } from './regras.js';
 import { LICOES, PERGUNTAS } from './licoes.js';
 import { desafioDe } from './desafios.js';
 
@@ -10,6 +10,7 @@ export const limpa = (s, n) => String(s ?? '').normalize('NFC').replace(/[\p{Cc}
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, Math.round(v * 1000) / 1000)) : null;
 const somaDias = (dia, n) => new Date(Date.parse(dia + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 export const segundaDe = dia => { const d = new Date(dia + 'T12:00:00Z').getUTCDay(); return somaDias(dia, -((d + 6) % 7)); };
+const entre = (a, b) => a + Math.random() * (b - a);
 const sorteia = l => { for (let i = l.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [l[i], l[k]] = [l[k], l[i]]; } return l; };
 
 /**
@@ -30,21 +31,26 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
   // ---------- perfil ----------
   const diaDe = (p, dia = hoje()) => (p.dias[dia] ??= { min: 0, lic: 0, rod: 0, des: 0, dia: 0, caf: 0, fal: 0, feitas: [] });
   const novoPerfil = () => ({ nome: '', av: {}, xp: 0, graos: 0, dias: {}, licoes: {}, itens: [], usa: {}, seq: 0, melhor: 0, ultimo: '', folga: '', selos: 0, total: 0, criado: hoje() });
+  // o que entrou no jogo depois: perfis antigos ganham os campos e o que dá para contar do histórico
+  function completa(p) {
+    if (!p.cont) { const t = k => Object.values(p.dias).reduce((s, d) => s + (d[k] || 0), 0); p.cont = { des: t('des'), rod: t('rod'), dia: t('dia'), subiu: 0, embalo: 0, junto: 0 }; }
+    p.album ??= []; p.provou ??= []; p.conq ??= []; p.surp ??= 0; p.baus ??= { ini: '', n: 0 }; return p;
+  }
+  const daSemana = p => { const ini = segundaDe(hoje()); return Object.entries(p.dias).reduce((s, [d, v]) => d >= ini ? s + v.min : s, 0); };
   function placar() {
-    const ini = segundaDe(hoje());
-    return Object.values(dados.pessoas).map(p => ({ nome: p.nome, n: nivel(p.xp).n, min: Math.floor(Object.entries(p.dias).reduce((s, [d, v]) => d >= ini ? s + v.min : s, 0)) })).filter(p => p.min > 0).sort((a, b) => b.min - a.min).slice(0, 8);
+    return Object.values(dados.pessoas).map(p => ({ nome: p.nome, n: nivel(p.xp).n, min: Math.floor(daSemana(p)) })).filter(p => p.min > 0).sort((a, b) => b.min - a.min).slice(0, 8);
   }
   const casaHoje = () => { const d = hoje(); if (dados.casa.dia !== d) dados.casa = { dia: d, min: 0, ok: false }; return dados.casa; };
   const resumoCasa = () => ({ min: Math.floor(casaHoje().min), meta: META_CASA, ok: casaHoje().ok });
   function perfilPara(p) {
     const h = hoje(), d = diaDe(p, h), viva = p.ultimo === h || p.ultimo === somaDias(h, -1) || (p.ultimo === somaDias(h, -2) && p.folga !== segundaDe(h));
     const { dias, ...resto } = p;
-    return { ...resto, nivel: nivel(p.xp), seq: viva ? p.seq : 0, hoje: { ...d, min: Math.floor(d.min) }, dia: h, checkin: d.checkin ?? null, missoes: missoesDe(h).map(m => ({ id: m.id, nome: m.nome, n: m.n, tem: Math.min(m.n, Math.floor(d[m.campo] || 0)), feita: d.feitas.includes(m.id) })),
+    return { ...resto, nivel: nivel(p.xp), seq: viva ? p.seq : 0, hoje: { ...d, min: Math.floor(d.min) }, dia: h, semana: Math.floor(daSemana(p)), baus: p.baus?.ini === segundaDe(h) ? p.baus.n : 0, checkin: d.checkin ?? null, missoes: missoesDe(h).map(m => ({ id: m.id, nome: m.nome, n: m.n, tem: Math.min(m.n, Math.floor(d[m.campo] || 0)), feita: d.feitas.includes(m.id) })),
       calendario: Array.from({ length: 28 }, (_, i) => { const q = somaDias(h, i - 27), v = dias[q]; return { d: q, c: !!v?.checkin, min: Math.floor(v?.min || 0) }; }) };
   }
-  const mandaPerfil = j => j.manda({ t: 'perfil', p: perfilPara(j.p) });
+  const mandaPerfil = j => { premia(j); j.manda({ t: 'perfil', p: perfilPara(j.p) }); };
   // o que os outros enxergam
-  const publico = j => ({ id: j.id, nome: j.nome, av: j.p.av, usa: j.p.usa, n: nivel(j.p.xp).n, x: j.x, z: j.z, r: j.r, a: j.a, s: j.s, foco: j.foco ? { ini: j.foco.ini, fim: j.foco.fim, tema: j.foco.tema } : null, xic: j.xic });
+  const publico = j => ({ id: j.id, nome: j.nome, av: j.p.av, usa: j.p.usa, n: nivel(j.p.xp).n, an: j.an, x: j.x, z: j.z, r: j.r, a: j.a, s: j.s, foco: j.foco ? { ini: j.foco.ini, fim: j.foco.fim, tema: j.foco.tema, base: j.foco.base } : null, xic: j.xic });
 
   function ganha(j, { xp = 0, graos = 0, por = '' }) {
     const antes = nivel(j.p.xp).n; j.p.xp += xp; j.p.graos += graos;
@@ -52,12 +58,18 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
     const n = nivel(j.p.xp); if (n.n > antes) { j.manda({ t: 'subiu', n: n.n, titulo: n.titulo }); todos({ t: 'festa', id: j.id, n: n.n }); }
     gravar();
   }
+  const surpresa = (j, n = 1) => { const a = j.p.surp; j.p.surp = Math.min(MAX_SURPRESAS, a + n); if (j.p.surp > a) j.manda({ t: 'surpresa', n: j.p.surp }); };
+  function premia(j) { // conquistas e baús da semana
+    const p = j.p, ini = segundaDe(hoje()); if (p.baus.ini !== ini) p.baus = { ini, n: 0 };
+    while (p.baus.n < BAUS.length && daSemana(p) >= BAUS[p.baus.n][0]) { const [min, graos] = BAUS[p.baus.n++]; ganha(j, { graos, por: `Baú da semana: ${min} minutos` }); surpresa(j); }
+    for (const c of CONQUISTAS) if (!p.conq.includes(c.id) && c.tem(p) >= c.n) { p.conq.push(c.id); ganha(j, { xp: 15, graos: c.graos, por: `Conquista: ${c.nome}` }); j.manda({ t: 'conquista', id: c.id }); }
+  }
   function confere(j) { // missões completas viram prêmio na hora
     const d = diaDe(j.p);
-    for (const m of missoesDe(hoje())) if (!d.feitas.includes(m.id) && (d[m.campo] || 0) >= m.n) { d.feitas.push(m.id); ganha(j, { xp: 20, graos: PREMIO_MISSAO, por: `Missão: ${m.nome}` }); if (d.feitas.length === 3) ganha(j, { xp: 30, graos: 20, por: 'As 3 missões do dia!' }); }
+    for (const m of missoesDe(hoje())) if (!d.feitas.includes(m.id) && (d[m.campo] || 0) >= m.n) { d.feitas.push(m.id); ganha(j, { xp: 20, graos: PREMIO_MISSAO, por: `Missão: ${m.nome}` }); if (d.feitas.length === 3) { ganha(j, { xp: 30, graos: 20, por: 'As 3 missões do dia!' }); surpresa(j); } }
     mandaPerfil(j); gravar();
   }
-  const conta = (j, campo, n = 1) => { diaDe(j.p)[campo] = (diaDe(j.p)[campo] || 0) + n; confere(j); };
+  const conta = (j, campo, n = 1) => { diaDe(j.p)[campo] = (diaDe(j.p)[campo] || 0) + n; if (campo in j.p.cont) j.p.cont[campo] += n; confere(j); };
 
   // ---------- estudo ----------
   // Cada minuto sentado e com o foco ligado vale ponto. Estudar com alguém na mesma mesa rende 20% a mais.
@@ -65,9 +77,10 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
     const f = j.foco; if (!f) return;
     const ate = Math.min(agora, f.fim), min = (ate - f.visto) * velocidade / 60000; if (min <= 0) return; f.visto = ate;
     const mesa = ASSENTOS[j.s]?.mesa, junto = [...gente.values()].some(o => o !== j && o.foco && ASSENTOS[o.s]?.mesa === mesa);
-    const doce = Math.min(min, j.bonus?.min ?? 0); let k = 1 + (junto ? .2 : 0) + (doce > 0 ? j.bonus.pct / 100 * doce / min : 0);
+    const doce = Math.min(min, j.bonus?.min ?? 0); let k = 1 + embaloEntre(f.base + f.min, f.base + f.min + min) / 100 + (junto ? .2 : 0) + (doce > 0 ? j.bonus.pct / 100 * doce / min : 0);
     if (j.bonus) { j.bonus.min -= min; if (j.bonus.min <= 0) j.bonus = null; }
-    f.min += min; f.junto ||= junto; f.xp += min * XP_MINUTO * k; f.graos += min * GRAO_MINUTO * k; j.p.total += min; diaDe(j.p).min += min;
+    f.min += min; f.junto ||= junto; f.xp += min * XP_MINUTO * k; f.graos += min * GRAO_MINUTO * k; j.p.total += min; diaDe(j.p).min += min; const n = j.p.cont; if (junto) n.junto += min; n.embalo = Math.max(n.embalo, Math.round((f.base + f.min) * 100) / 100);
+    j.falta -= min; let novas = 0; while (j.falta <= 0) { novas++; j.falta += entre(...PROXIMA_SURPRESA); } if (novas) surpresa(j, novas);
     const c = casaHoje(); c.min += min;
     if (!c.ok && c.min >= META_CASA) { c.ok = true; todos({ t: 'metacasa' }); for (const o of gente.values()) if (diaDe(o.p).min >= 5) { ganha(o, { graos: 25, por: 'Meta da casa batida!' }); if (o !== j) mandaPerfil(o); } }
     const xp = Math.floor(f.xp), graos = Math.floor(f.graos); if (xp || graos) { f.xp -= xp; f.graos -= graos; f.ganhoXp += xp; f.ganhoGraos += graos; ganha(j, { xp, graos }); }
@@ -76,8 +89,9 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
   function encerra(j, motivo) {
     const f = j.foco; if (!f) return; credita(j); j.foco = null; clearTimeout(f.alarme);
     const cheio = f.min >= f.meta - .02, extra = cheio ? Math.round(f.meta / 5) : 0; if (extra) ganha(j, { xp: extra, graos: extra });
+    if (f.min >= 1) j.embalo = { min: Math.round((f.base + f.min) * 100) / 100, ate: Date.now() + ESPERA_EMBALO * 60000 / velocidade };
     j.ultimaSessao = { min: Math.round(f.min), tema: f.tema, contou: false };
-    j.manda({ t: 'fimfoco', min: Math.floor(f.min + .02), meta: f.meta, cheio, xp: f.ganhoXp + extra, graos: f.ganhoGraos + extra, junto: f.junto, motivo });
+    j.manda({ t: 'fimfoco', min: Math.floor(f.min + .02), meta: f.meta, cheio, xp: f.ganhoXp + extra, graos: f.ganhoGraos + extra, junto: f.junto, embalo: Math.round((f.base + f.min) * 100) / 100, motivo });
     todos({ t: 'foco', id: j.id, foco: null }); todos({ t: 'casa', casa: resumoCasa(), placar: placar() }); mandaPerfil(j);
   }
 
@@ -94,9 +108,9 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
   function responde() {
     const q = roda.q[roda.i], certa = q.o.indexOf(q.c), votos = [];
     for (const j of gente.values()) {
-      const t = j.s >= 0 ? -1 : tapeteEm(j.x, j.z); if (t < 0) continue; votos.push([j.id, t]);
+      const t = j.s >= 0 ? -1 : tapeteEm(j.x, j.z, j.an); if (t < 0) continue; votos.push([j.id, t]);
       const pt = (roda.pontos[j.id] ??= { id: j.id, nome: j.nome, pts: 0, seg: 0 });
-      if (t === certa) { pt.seg++; pt.pts += 100 + (pt.seg - 1) * 25; const d = diaDe(j.p); d.rod++; const paga = d.rod <= 30; ganha(j, { xp: paga ? 8 : 0, graos: paga ? 3 : 0 }); confere(j); } else pt.seg = 0;
+      if (t === certa) { pt.seg++; pt.pts += 100 + (pt.seg - 1) * 25; const d = diaDe(j.p); d.rod++; j.p.cont.rod++; const paga = d.rod <= 30; ganha(j, { xp: paga ? 8 : 0, graos: paga ? 3 : 0 }); confere(j); } else pt.seg = 0;
     }
     fase('resposta', 6500, () => roda.i + 1 < roda.q.length ? pergunta() : podio()); todos({ t: 'votos', certa, v: votos });
   }
@@ -107,7 +121,7 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
   }
 
   // ---------- entrada, saída e mensagens ----------
-  const VEL = { geral: [40, 90], chat: [.8, 5], emote: [.7, 3], pedir: [.3, 3], licao: [.3, 4], diario: [.05, 2], roda: [.1, 2], compra: [1, 4], avatar: [.3, 3], aplaude: [1, 6], foco: [.5, 5], checkin: [.5, 3], desafio: [.3, 3] };
+  const VEL = { geral: [40, 90], chat: [.8, 5], emote: [.7, 3], pedir: [.3, 3], licao: [.3, 4], diario: [.05, 2], roda: [.1, 2], compra: [1, 4], avatar: [.3, 3], aplaude: [1, 6], foco: [.5, 5], escada: [.5, 4], abre: [1, 4], checkin: [.5, 3], desafio: [.3, 3] };
   function pode(j, tipo) { const [porSeg, cap] = VEL[tipo], t = Date.now(), v = (j.vel[tipo] ??= { f: cap, t }); v.f = Math.min(cap, v.f + (t - v.t) / 1000 * porSeg); v.t = t; if (v.f < 1) return false; v.f--; return true; }
   const aviso = m => todos({ t: 'chat', aviso: true, m });
   const notas = () => dados.mural.slice(-30).map(n => ({ id: n.id, nome: n.nome, m: n.m, min: n.min, tema: n.tema, dia: n.dia, palmas: n.palmas.length }));
@@ -121,16 +135,17 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
     const antigo = [...gente.values()].find(o => o.pid === id); if (antigo) { antigo.manda({ t: 'erro', m: 'Você entrou em outra janela.' }); sai(antigo); antigo.fecha?.(); }
     if (!p) p = dados.pessoas[id] = novoPerfil();
     let n = nome, k = 2; while (Object.entries(dados.pessoas).some(([i, o]) => i !== id && o.nome.toLowerCase() === n.toLowerCase())) n = `${nome.slice(0, 13)} ${k++}`;
-    p.nome = n; p.av = arrumaAvatar(m.av); p.visto = hoje(); for (const d of Object.keys(p.dias).sort().slice(0, -120)) delete p.dias[d];
-    Object.assign(j, { id: proximo++, pid: id, p, nome: n, x: ENTRADA.x + Math.random() * .8 - .4, z: ENTRADA.z, r: ENTRADA.r, a: 0, s: -1, foco: null, xic: null, bonus: null });
+    completa(p); p.nome = n; p.av = arrumaAvatar(m.av); p.visto = hoje(); for (const d of Object.keys(p.dias).sort().slice(0, -120)) delete p.dias[d];
+    Object.assign(j, { id: proximo++, pid: id, p, nome: n, an: 0, falta: entre(...PRIMEIRA_SURPRESA), embalo: null, x: ENTRADA.x + Math.random() * .8 - .4, z: ENTRADA.z, r: ENTRADA.r, a: 0, s: -1, foco: null, xic: null, bonus: null });
     j.manda({ t: 'bemvindo', id: j.id, chave: nova || chave ? chave : undefined, agora: Date.now(), eu: publico(j), gente: [...gente.values()].map(publico), conversa, perfil: perfilPara(p), casa: resumoCasa(), placar: placar(), mural: notas(), roda: estadoRoda() });
     todos({ t: 'entrou', p: publico(j) }); gente.set(j.id, j); aviso(`${n} entrou na cafeteria`); gravar();
   }
   function sai(j) { if (!j.id || !gente.has(j.id)) return; encerra(j, 'saiu'); gente.delete(j.id); todos({ t: 'saiu', id: j.id }); aviso(`${j.nome} foi embora`); }
 
   const ACOES = {
-    p(j, m) { if (j.s >= 0) return; const x = num(m.x, SALA.x0, SALA.x1), z = num(m.z, SALA.z0, SALA.z1), r = num(m.r, -10, 10); if (x === null || z === null || r === null) return; j.x = x; j.z = z; j.r = r; j.a = m.a ? 1 : 0; j.mexeu = true; },
-    sentar(j, m) { const s = ASSENTOS[m.s]; if (!s || j.s === m.s) return; if ([...gente.values()].some(o => o.s === m.s)) return j.manda({ t: 'aviso', m: 'Esse lugar já está ocupado.' }); encerra(j, 'trocou'); j.s = m.s; j.x = s.x; j.z = s.z; j.r = s.r; j.a = 0; todos({ t: 'sentou', id: j.id, s: j.s }); },
+    p(j, m) { if (j.s >= 0) return; const S = SALAS[j.an], x = num(m.x, S.x0, S.x1), z = num(m.z, S.z0, S.z1), r = num(m.r, -10, 10); if (x === null || z === null || r === null) return; j.x = x; j.z = z; j.r = r; j.a = m.a ? 1 : 0; j.mexeu = true; },
+    escada(j) { if (j.s >= 0 || !pode(j, 'escada')) return; [j.x, j.z] = TRAJETO[j.an].chega[0]; j.an = 1 - j.an; todos({ t: 'andar', id: j.id, an: j.an, x: j.x, z: j.z }); if (j.an && !j.p.cont.subiu) { j.p.cont.subiu = 1; mandaPerfil(j); } },
+    sentar(j, m) { const s = ASSENTOS[m.s]; if (!s || j.s === m.s) return; if (s.an !== j.an) return j.manda({ t: 'aviso', m: 'Esse lugar fica no outro andar.' }); if ([...gente.values()].some(o => o.s === m.s)) return j.manda({ t: 'aviso', m: 'Esse lugar já está ocupado.' }); encerra(j, 'trocou'); j.s = m.s; j.x = s.x; j.z = s.z; j.r = s.r; j.a = 0; todos({ t: 'sentou', id: j.id, s: j.s }); },
     levantar(j) { if (j.s < 0) return; encerra(j, 'levantou'); const s = ASSENTOS[j.s]; j.s = -1; [j.x, j.z] = s.sai; todos({ t: 'levantou', id: j.id, x: j.x, z: j.z }); },
     chat(j, m) { const t = limpa(m.m, 200); if (!t) return; if (!pode(j, 'chat')) return j.manda({ t: 'aviso', m: 'Calma, espere um pouquinho para mandar outra.' }); const o = { t: 'chat', id: j.id, nome: j.nome, m: t }; conversa.push(o); if (conversa.length > 40) conversa.shift(); todos(o); if (!diaDe(j.p).fal) conta(j, 'fal'); },
     emote(j, m) { if (EMOTES.has(m.e) && pode(j, 'emote')) todos({ t: 'emote', id: j.id, e: m.e }); },
@@ -148,9 +163,12 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
     },
     foco(j, m) {
       if (j.s < 0 || j.foco || !pode(j, 'foco')) return; const min = METAS.includes(m.min) ? m.min : 25, t = Date.now();
-      j.foco = { tema: TEMAS[m.tema] ? m.tema : 'livre', meta: min, ini: t, visto: t, fim: t + min * 60000 / velocidade, min: 0, xp: 0, graos: 0, ganhoXp: 0, ganhoGraos: 0, junto: false };
+      j.foco = { tema: TEMAS[m.tema] ? m.tema : 'livre', meta: min, ini: t, visto: t, fim: t + min * 60000 / velocidade, base: j.embalo && t < j.embalo.ate ? j.embalo.min : 0, min: 0, xp: 0, graos: 0, ganhoXp: 0, ganhoGraos: 0, junto: false };
       j.foco.alarme = setTimeout(() => encerra(j, 'tempo'), min * 60000 / velocidade + 60); j.foco.alarme.unref?.();
       todos({ t: 'foco', id: j.id, foco: publico(j).foco });
+    },
+    abre(j) { // abrir uma surpresa
+      if (!j.p.surp || !pode(j, 'abre')) return; j.p.surp--; const o = sorteiaPremio(j.p.album); if (o.carta && !o.repetida) j.p.album.push(o.carta); ganha(j, { xp: o.xp, graos: o.graos }); j.manda({ t: 'premio', ...o, resta: j.p.surp }); mandaPerfil(j);
     },
     parar(j) { encerra(j, 'parou'); },
     diario(j, m) {
@@ -166,14 +184,14 @@ export function criaCasa({ dados, gravar = () => {}, identifica, max = 40, fuso 
     licao(j, m) {
       const l = LICOES[m.id]; if (!l || !Array.isArray(m.r) || !pode(j, 'licao')) return;
       const certas = l.perguntas.map((q, i) => q.c === m.r[i]), n = certas.filter(Boolean).length, antes = j.p.licoes[m.id] || 0, mais = Math.max(0, n - antes);
-      if (mais) { j.p.licoes[m.id] = n; ganha(j, { xp: mais * 12, graos: mais * 5, por: n === 3 ? `Lição completa: ${l.nome}` : `Lição: ${n} de 3` }); }
+      if (mais) { j.p.licoes[m.id] = n; ganha(j, { xp: mais * 12, graos: mais * 5, por: n === 3 ? `Lição completa: ${l.nome}` : `Lição: ${n} de 3` }); if (n === 3) surpresa(j); }
       j.manda({ t: 'licao', id: m.id, certas, n }); if (n >= 2 && mais) conta(j, 'lic'); else mandaPerfil(j);
     },
     desafio(j, m) { const d = diaDe(j.p); if (d.des || m.id !== desafioDe(numeroDoDia(hoje())).id || !pode(j, 'desafio')) return; ganha(j, { xp: 40, graos: 20, por: 'Desafio de código resolvido!' }); conta(j, 'des'); },
-    roda(j, m) { if (roda || j.s >= 0 || Math.hypot(j.x - RODA.x, j.z - RODA.z) > 5 || !pode(j, 'roda')) return; comecaRoda(j, m.tema); },
+    roda(j, m) { if (roda || j.s >= 0 || j.an !== RODA.an || Math.hypot(j.x - RODA.x, j.z - RODA.z) > 5 || !pode(j, 'roda')) return; comecaRoda(j, m.tema); },
     pedir(j, m) {
       const it = CARDAPIO.find(c => c.id === m.i); if (!it || !pode(j, 'pedir')) return; if (j.p.graos < it.preco) return j.manda({ t: 'aviso', m: 'Faltam grãos. Estude um pouco e volte!' });
-      j.p.graos -= it.preco; if (it.bonus) j.bonus = { pct: it.bonus, min: MIN_BONUS }; todos({ t: 'preparo', id: j.id, i: it.id }); j.manda({ t: 'bonus', bonus: j.bonus });
+      j.p.graos -= it.preco; if (!j.p.provou.includes(it.id)) j.p.provou.push(it.id); if (it.bonus) j.bonus = { pct: it.bonus, min: MIN_BONUS }; todos({ t: 'preparo', id: j.id, i: it.id }); j.manda({ t: 'bonus', bonus: j.bonus });
       depois(() => { if (!gente.has(j.id)) return; j.xic = it.id; todos({ t: 'xic', id: j.id, i: it.id }); }, 2600); conta(j, 'caf');
     },
     compra(j, m) { const it = LOJA.find(c => c.id === m.i); if (!it || j.p.itens.includes(it.id) || !pode(j, 'compra')) return; if (j.p.graos < it.preco) return j.manda({ t: 'aviso', m: `Faltam ${it.preco - j.p.graos} grãos.` }); j.p.graos -= it.preco; j.p.itens.push(it.id); j.p.usa[it.tipo] = it.id; todos({ t: 'visual', id: j.id, av: j.p.av, usa: j.p.usa }); mandaPerfil(j); gravar(); },
