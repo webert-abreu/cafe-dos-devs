@@ -1,0 +1,8 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Fotos da lojinha</title><base href="/publico/"><body style="background:#111">
+<script type="importmap">{"imports":{"three":"/publico/lib/three.module.js","three/addons/":"/cenario/lib/addons/"}}</script>
+<script type="module">
+// Tira a foto de cada enfeite da lojinha.
+import * as THREE from 'three'; import { enfeite } from '/publico/js/objetos.js'; import { EXPO } from '/publico/js/luz.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(320, 240); document.body.append(r.domElement); EXPO.value = 1.7; const c = new THREE.PerspectiveCamera(26, 4 / 3, .05, 5), L = { value: [[1, .85], [.75, .55], [.52, .33]].map(([a, b]) => new THREE.Vector4(a * .8, b * .55, b * .6, b * .75)) };
+globalThis.FIM = (async () => { for (const id of ['pato', 'suculenta', 'vaso', 'busto']) { const s = new THREE.Scene(), m = await enfeite(id, L); s.background = new THREE.Color('#3a2b21'); m.rotation.y = id === 'pato' ? -.7 : .3; s.add(m); m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere; c.position.set(0, b.center.y + b.radius * .7, b.radius * 5.2); c.lookAt(0, b.center.y, 0); r.render(s, c); const f = await new Promise(q => r.domElement.toBlob(q, 'image/webp', .85)); await fetch(`/guarda/foto-${id}.webp`, { method: 'POST', body: f }); } return 'fim'; })().catch(e => 'erro ' + e.stack);
+</script></body></html>

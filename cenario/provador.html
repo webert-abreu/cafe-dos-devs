@@ -1,0 +1,9 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Provador</title><base href="/publico/"><body style="background:#111;margin:0">
+<script type="importmap">{"imports":{"three":"/publico/lib/three.module.js","three/addons/":"/cenario/lib/addons/"}}</script>
+<script type="module">
+// Mostra os personagens, as poses e os objetos sem precisar do cenário.
+import * as THREE from 'three'; import { Pessoa } from '/publico/js/pessoas.js'; import { EXPO } from '/publico/js/luz.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); document.body.append(r.domElement); EXPO.value = 1.6; r.setClearColor('#4a3a2d'); const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, .1, 60); s.add(new THREE.GridHelper(20, 20, '#776', '#554'));
+const G = globalThis.G = { s, c, r, gente: [], THREE, Pessoa, poe(p, x, z, giro, f) { const q = new Pessoa({ p }, { mesa: ['pato', 'suculenta', 'vaso', 'busto'][p % 4] }); q.raiz.position.set(x, 0, z); q.raiz.rotation.y = giro; q.luzFixa = true; q.f = f; [[1, .8], [.74, .52], [.52, .3]].forEach(([a, b], i) => q.L.value[i].set(a * .6, b * .5, b * .45, b * .7)); s.add(q.raiz); G.gente.push(q); return q; }, foto(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) { G.t = (G.t ?? 0) + dt; for (const q of G.gente) q.anima(dt, G.t, q.vel ?? 0); } r.render(s, c); } };
+c.position.set(0, 1.5, 12); c.lookAt(0, .9, 0);
+</script></body></html>

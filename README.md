@@ -1,6 +1,6 @@
 # Café dos Devs
 
-Uma cafeteria virtual para estudar programação e IA com outras pessoas, direto no navegador. Você cria seu personagem, faz check-in, escolhe uma mesa, liga o relógio e estuda ouvindo jazz.
+Uma cafeteria virtual para estudar programação e IA com outras pessoas, direto no navegador. Você escolhe um personagem, faz check-in, senta perto da lareira, liga o relógio e estuda ouvindo jazz.
 
 **[Jogar agora no navegador](https://webert-abreu.github.io/cafe-dos-devs/)** (modo solo, sem outras pessoas)
 
@@ -33,7 +33,7 @@ Para chamar quem está na mesma rede, ligue com `REDE=1` e passe o endereço do 
 - **Desafio do dia.** Um exercício de JavaScript com editor e testes na hora. O código roda isolado, no navegador de quem escreveu.
 - **Roda de Perguntas.** Um quiz ao vivo em que a resposta é andar até o tapete certo.
 - **Mural.** Terminou de estudar? Deixe um bilhete com o que aprendeu e receba palmas.
-- **Café, chapéus e companheiros.** Os grãos compram bebidas que dão bônus, chapéus e bichinhos.
+- **Café e lojinha.** Os grãos compram bebidas que dão bônus, enfeites para a sua mesa e placas para o seu nome.
 
 ## Controles
 
@@ -62,10 +62,14 @@ Se a pasta `publico/` for aberta de uma hospedagem de arquivos comum, o jogo ent
 
 Não há senha: cada pessoa recebe um código, guardado no navegador, que serve para entrar em outro aparelho. O servidor guarda só um resumo embaralhado desse código. Para abrir na internet, coloque atrás de um endereço com HTTPS.
 
+## Como o visual funciona
+
+A cafeteria é uma imagem calculada com luz realista por um traçador de raios escrito para este projeto, guardada em três camadas (lâmpadas, dia e lareira) que se misturam conforme a hora. Junto vai a distância de cada ponto, então as pessoas passam por trás dos móveis de verdade. Só os personagens são 3D ao vivo, por isso o jogo roda em computador simples.
+
 ## Contribuir
 
 Lições, perguntas e desafios novos são muito bem-vindos, e não exigem mexer no jogo. Veja [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licença
 
-O código é [MIT](LICENSE). Músicas, fonte e biblioteca têm as licenças delas, listadas em [CREDITOS.md](CREDITOS.md).
+O código é [MIT](LICENSE). Músicas, modelos, texturas e biblioteca têm as licenças delas, listadas em [CREDITOS.md](CREDITOS.md).

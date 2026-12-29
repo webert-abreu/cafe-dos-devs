@@ -1,5 +1,4 @@
-// Ferramentas de modelagem. Tudo no jogo é montado com peças simples, pintado por vértice e juntado em uma malha só:
-// não há modelo 3D para baixar, e a placa de vídeo recebe poucos pedidos por quadro.
+// Peças simples (cilindros, caixas, tornos) para montar os objetos pequenos: xícaras e notebooks.
 import * as THREE from 'three';
 
 const _m = new THREE.Matrix4(), _n = new THREE.Matrix3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
@@ -45,40 +44,3 @@ export const caixa = (x, y, z, r = .04) => memo(`r${x},${y},${z},${r}`, () => {
   }
   return g;
 });
-
-// ---------- luz: as lâmpadas são pintadas num mapa visto de cima, que todo material lê ----------
-export const LUZ = { mapaLuz: { value: null }, forcaLuz: { value: 1.5 } };
-export const LADO_LUZ = 30;
-export function pintaLuz(lampadas) {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#120e0c'; g.fillRect(0, 0, 256, 256); g.globalCompositeOperation = 'lighter';
-  for (const [x, z, raio, cor, f = 1] of lampadas) { const u = (x / LADO_LUZ + .5) * 256, v = (z / LADO_LUZ + .5) * 256, r = raio / LADO_LUZ * 256, d = g.createRadialGradient(u, v, 0, u, v, r), k = new THREE.Color(cor); for (let i = 0; i <= 8; i++) { const a = (1 - (i / 8) ** 2) ** 2 * f; d.addColorStop(i / 8, `rgb(${k.r * 255 * a | 0},${k.g * 255 * a | 0},${k.b * 255 * a | 0})`); } g.fillStyle = d; g.fillRect(0, 0, 256, 256); }
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; LUZ.mapaLuz.value?.dispose(); LUZ.mapaLuz.value = t;
-}
-// Sombra com 4 leituras e bordas suaves: bem mais barata que a padrão, e igual a olho nu nesta distância.
-const nitida = 'shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );', CH = THREE.ShaderChunk;
-if (!CH.shadowmap_pars_fragment.includes(nitida)) console.warn('A sombra da biblioteca mudou: usando a versão simples.');
-CH.shadowmap_pars_fragment = CH.shadowmap_pars_fragment.replace(nitida, `vec2 tx = shadowCoord.xy * shadowMapSize - .5, fx = fract(tx), b0 = (floor(tx) + .5) / shadowMapSize, d1 = 1. / shadowMapSize;
-  shadow = mix(mix(texture2DCompare(shadowMap, b0, shadowCoord.z), texture2DCompare(shadowMap, b0 + vec2(d1.x, 0.), shadowCoord.z), fx.x), mix(texture2DCompare(shadowMap, b0 + vec2(0., d1.y), shadowCoord.z), texture2DCompare(shadowMap, b0 + d1, shadowCoord.z), fx.x), fx.y);`);
-
-// A luz das lâmpadas é calculada por vértice; só o chão e os quadros (plano = true), que têm poucos vértices, leem o mapa por pixel.
-export function tinta(o = {}, borda = .12, plano = false) {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: !o.map, ...o }), le = `uniform sampler2D mapaLuz; uniform float forcaLuz; vec3 lampada(vec2 p) { return texture2D(mapaLuz, p / ${LADO_LUZ}. + .5).rgb * forcaLuz; }`;
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, LUZ);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying vec3 vLuz; ${plano ? '' : le}`).replace('#include <project_vertex>', `#include <project_vertex>
-      vMundo = (modelMatrix * vec4(transformed, 1.)).xyz;${plano ? '' : `
-      vec3 nm = normalize(mat3(modelMatrix) * objectNormal); vec2 dl = vec2(dot(lampada(vMundo.xz + vec2(.8, 0.)) - lampada(vMundo.xz - vec2(.8, 0.)), vec3(.5)), dot(lampada(vMundo.xz + vec2(0., .8)) - lampada(vMundo.xz - vec2(0., .8)), vec3(.5)));
-      vLuz = lampada(vMundo.xz) * (.34 + .66 * max(dot(nm, normalize(vec3(dl.x, .5, dl.y))), 0.)) * (1. - .35 * smoothstep(2., 4., vMundo.y));`}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying vec3 vLuz; ${plano ? le : ''}`)
-      .replace('#include <opaque_fragment>', `
-        outgoingLight += min(diffuseColor.rgb, vec3(1.)) * ${plano ? 'lampada(vMundo.xz) * .95' : 'vLuz'};
-        ${borda ? `float ct = 1. - max(dot(normalize(vNormal), normalize(vViewPosition)), 0.); outgoingLight += diffuseColor.rgb * ct * ct * ct * (${borda.toFixed(3)} + vLuz * ${(borda * 1.6).toFixed(3)});` : ''}
-        outgoingLight += max(diffuseColor.rgb - 1., 0.);
-        #include <opaque_fragment>`);
-  };
-  m.customProgramCacheKey = () => 'tinta' + borda + plano; return m;
-}
-export function letreiro(w, h, desenha, o = {}) { // um desenho 2D que vira placa no mundo
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const pinta = (...a) => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); desenha(g, w, h, ...a); t.needsUpdate = true; }; if (!o.espera) pinta(); return { tex: t, pinta };
-}

@@ -30,22 +30,14 @@ export const CARDAPIO = [
 export const MIN_BONUS = 30; // minutos de estudo que o bônus da bebida dura
 
 // ---------- lojinha ----------
+// mesa: um enfeite que fica ao seu lado quando você senta. placa: o acabamento do seu nome.
 export const LOJA = [
-  { id: 'bone', tipo: 'chapeu', nome: 'Boné', preco: 40 }, { id: 'gorro', tipo: 'chapeu', nome: 'Gorro de lã', preco: 60 },
-  { id: 'chef', tipo: 'chapeu', nome: 'Chapéu de confeiteiro', preco: 120 }, { id: 'mago', tipo: 'chapeu', nome: 'Chapéu de mago', preco: 200 },
-  { id: 'coroa', tipo: 'chapeu', nome: 'Coroa', preco: 500 }, { id: 'pato', tipo: 'chapeu', nome: 'Pato de borracha', preco: 90 },
-  { id: 'gato', tipo: 'pet', nome: 'Gato', preco: 150 }, { id: 'capivara', tipo: 'pet', nome: 'Capivara', preco: 220 },
-  { id: 'robo', tipo: 'pet', nome: 'Robozinho', preco: 300 }, { id: 'fantasma', tipo: 'pet', nome: 'Fantasminha', preco: 260 },
-  { id: 'vapor', tipo: 'rastro', nome: 'Rastro de vapor', preco: 80 }, { id: 'coracoes', tipo: 'rastro', nome: 'Rastro de corações', preco: 140 }, { id: 'codigo', tipo: 'rastro', nome: 'Rastro de código', preco: 180 },
+  { id: 'suculenta', tipo: 'mesa', nome: 'Vasinho verde', preco: 40, nota: 'não reclama se você esquecer da água' }, { id: 'pato', tipo: 'mesa', nome: 'Pato de borracha', preco: 60, nota: 'explique o bug para ele' },
+  { id: 'vaso', tipo: 'mesa', nome: 'Vaso de latão', preco: 160, nota: 'achado em antiquário' }, { id: 'busto', tipo: 'mesa', nome: 'Busto de mármore', preco: 500, nota: 'para quem já viu de tudo' },
+  { id: 'nogueira', tipo: 'placa', nome: 'Placa de nogueira', preco: 80, nota: 'madeira escura, letra clara' }, { id: 'esmalte', tipo: 'placa', nome: 'Placa esmaltada', preco: 140, nota: 'verde garrafa com filete' }, { id: 'latao', tipo: 'placa', nome: 'Placa de latão', preco: 260, nota: 'polida toda manhã' },
 ];
 
-// ---------- aparência ----------
-export const PELES = ['#ffe0c8', '#f6c9a4', '#e3a878', '#c98a5a', '#a5683f', '#7d4a2b', '#5a3320', '#3d2317'];
-export const CORES_CABELO = ['#1b1512', '#3b2417', '#6b3f22', '#a8662e', '#e0b15a', '#c2442a', '#b9b4ae', '#e86aa6', '#3f8fe0', '#4fbf83'];
-export const CORES_ROUPA = ['#e8503a', '#f5b81f', '#2f9f6b', '#2f7fd0', '#7a55d8', '#e8739a', '#24303a', '#eef0ea', '#8b5a35', '#17a3a3'];
-export const CABELOS = ['Curto', 'Topete', 'Cacheado', 'Black power', 'Chanel', 'Longo', 'Rabo de cavalo', 'Coque', 'Tranças', 'Raspado', 'Careca'];
-export const ROUPAS = ['Camiseta', 'Moletom', 'Jaqueta', 'Vestido', 'Macacão'];
-export const EXTRAS = ['Nada', 'Óculos', 'Fones', 'Barba', 'Óculos e barba', 'Hijab'];
-const LIM = { pele: PELES, cabelo: CABELOS, corc: CORES_CABELO, roupa: ROUPAS, corr: CORES_ROUPA, corp: CORES_ROUPA, extra: EXTRAS };
-export const arrumaAvatar = a => Object.fromEntries(Object.entries(LIM).map(([k, l]) => [k, Number.isInteger(a?.[k]) && a[k] >= 0 && a[k] < l.length ? a[k] : 0]));
-export const sorteiaAvatar = () => { const a = Object.fromEntries(Object.entries(LIM).map(([k, l]) => [k, Math.floor(Math.random() * l.length)])); if (a.corp === a.corr) a.corp = (a.corr + 6) % 10; if (Math.random() < .55) a.extra = 0; return a; };
+// ---------- personagens ----------
+export const ELENCO = [['Female_Adult_01', 'Debbie'], ['Male_Adult_12', 'Marcus'], ['Female_Adult_04', 'Heather'], ['Male_Adult_04', 'Ray'], ['Female_Adult_11', 'Denise'], ['Male_Adult_10', 'Kenji'], ['Female_Adult_05', 'Joanne'], ['Male_Adult_03', 'Walter'], ['Female_Adult_12', 'Kim'], ['Male_Adult_09', 'Steve'], ['Female_Adult_08', 'Laura'], ['Male_Adult_13', 'Gary'], ['Female_Adult_02', 'Susan'], ['Male_Adult_06', 'Danny']].map(([id, nome]) => ({ id, nome }));
+export const arrumaAvatar = a => ({ p: Number.isInteger(a?.p) && a.p >= 0 && a.p < ELENCO.length ? a.p : 0 });
+export const sorteiaAvatar = () => ({ p: Math.floor(Math.random() * ELENCO.length) });

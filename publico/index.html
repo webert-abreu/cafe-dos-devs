@@ -5,21 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Café dos Devs</title>
 <meta name="description" content="Uma cafeteria virtual para estudar programação e inteligência artificial junto com outras pessoas.">
-<meta name="theme-color" content="#12332e">
+<meta name="theme-color" content="#1c140e">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="preload" href="fontes/baloo2-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="cenario/luz0.webp" as="fetch" crossorigin>
 <link rel="stylesheet" href="estilo.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
 <body class="carregando">
 <canvas id="mundo" aria-label="A cafeteria vista de cima" tabindex="-1"></canvas>
 <div id="nomes" aria-hidden="true"></div>
+<div id="pino" aria-hidden="true" hidden></div>
 <div id="etiqueta" hidden></div>
 
 <main id="entrada" hidden>
   <form id="criar" autocomplete="off">
     <h1>Café dos Devs</h1>
-    <p class="lema">Escolha uma mesa, estude programação ou IA e volte amanhã.</p>
+    <p class="lema">Escolha quem você é, sente, estude programação ou IA e volte amanhã.</p>
     <label class="campo" for="nome">Seu nome<input id="nome" maxlength="16" minlength="2" required placeholder="Como te chamam?" autocomplete="nickname"></label>
     <div id="opcoes"></div>
     <p id="erro" role="alert" hidden></p>
@@ -42,7 +43,7 @@
 <aside id="painel" role="dialog" aria-labelledby="ptitulo" hidden><header><h2 id="ptitulo" tabindex="-1"></h2><button id="fechar" aria-label="Fechar"></button></header><div id="corpo"></div></aside>
 <div id="avisos" aria-live="polite"></div>
 <div id="rede" role="status" hidden></div>
-<div id="carga"><p>Passando o café…</p></div>
+<div id="carga"><p>Passando o café…</p><span class="barra"><i></i></span></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

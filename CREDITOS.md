@@ -21,14 +21,18 @@ A indicação de domínio público é a publicada nas páginas de origem. O uso 
 
 Dat Groove, Smooth Sailing, Fat Caps, Funky Junky, Smooth Jazz Night e Groovy Baby: música de Jason Shaw, [audionautix.com](https://audionautix.com/), licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt-br). Music by audionautix.com. Arquivos sem alteração.
 
-## Fonte
-
-[Baloo 2](https://fonts.google.com/specimen/Baloo+2), SIL Open Font License 1.1. O texto da licença está em `publico/fontes/OFL-baloo2.txt`.
-
 ## Biblioteca
 
 [three.js](https://threejs.org) r170, licença MIT, em `publico/lib/`.
 
-## Modelos e ícones
+## Personagens
 
-Personagens, móveis e ícones são desenhados pelo próprio código deste projeto e seguem a licença MIT.
+Modelos e movimentos da [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), licença MIT, copyright (c) 2020 Microsoft. Foram reduzidos para a web (`cenario/gente.html`). O texto da licença está em `publico/gente/LICENSE-rocketbox.txt`.
+
+## Móveis, objetos e texturas
+
+[Poly Haven](https://polyhaven.com), licença [CC0](https://polyhaven.com/license). A lista completa está em `cenario/baixar.js`. Eles aparecem na imagem do cenário e nos enfeites da lojinha.
+
+## Ícones e o resto do cenário
+
+Desenhados pelo próprio código deste projeto, licença MIT.
