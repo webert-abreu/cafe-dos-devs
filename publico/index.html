@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Café dos Devs</title>
 <meta name="description" content="Uma cafeteria virtual para estudar programação e inteligência artificial junto com outras pessoas.">
-<meta name="theme-color" content="#1c140e">
+<meta name="theme-color" content="#0b4a37">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="preload" href="cenario/luz0.webp" as="fetch" crossorigin>
+<link rel="preload" href="fontes/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fontes/lexend.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="estilo.css">
 <script>// se um arquivo não carregar na abertura, tenta de novo uma vez
 addEventListener('error', () => { const s = sessionStorage, k = 'cafe:recarga'; if (document.body?.classList.contains('carregando') && Date.now() - (s.getItem(k) || 0) > 60000) { s.setItem(k, Date.now()); location.reload(); } }, true);</script>
@@ -23,7 +25,7 @@ addEventListener('error', () => { const s = sessionStorage, k = 'cafe:recarga'; 
 <main id="entrada" hidden>
   <form id="criar" autocomplete="off">
     <h1>Café dos Devs</h1>
-    <p class="lema">Escolha quem você é, sente, estude programação ou IA e volte amanhã.</p>
+    <p class="lema">Estude programação e IA com jazz, café e boa companhia.</p>
     <label class="campo" id="camponome" for="nome">Seu nome<input id="nome" maxlength="16" minlength="2" required placeholder="Como te chamam?" autocomplete="nickname"></label>
     <div id="opcoes"></div>
     <p id="conta" hidden></p>
@@ -36,9 +38,8 @@ addEventListener('error', () => { const s = sessionStorage, k = 'cafe:recarga'; 
 </main>
 
 <div id="hud" hidden>
-  <section id="eu"><button id="perfil" aria-label="Abrir meu perfil"><b id="nv">1</b><span><strong id="meunome"></strong><small id="titulo"></small><i class="barra"><i id="xp"></i></i></span></button><div id="valores"><span id="seq" title="Dias seguidos de check-in"></span><span id="graos" title="Grãos para gastar no balcão e na lojinha"></span></div></section>
-  <section id="passo" aria-live="polite"></section>
-  <section id="missoes"></section>
+  <section id="eu"><button id="perfil"><b id="nv">1</b><span><strong id="meunome"></strong><small id="titulo"></small></span></button><button id="valores" aria-label="Ver o seu dia"><span id="seq" title="Dias seguidos"></span><span id="graos" title="Grãos para gastar no balcão e na lojinha"></span></button></section>
+  <div id="lado"><section id="passo" aria-live="polite"></section><button id="missoes"></button></div>
   <nav id="topo" aria-label="Opções"><span id="gente"></span><button id="btmusica"></button><button id="btajuda" aria-label="Ajuda"></button></nav>
   <section id="timer" hidden></section>
   <button id="surpresa" hidden></button>
@@ -48,6 +49,8 @@ addEventListener('error', () => { const s = sessionStorage, k = 'cafe:recarga'; 
   <section id="acoes"></section>
 </div>
 <aside id="painel" role="dialog" aria-labelledby="ptitulo" hidden><header><h2 id="ptitulo" tabindex="-1"></h2><button id="fechar" aria-label="Fechar"></button></header><div id="corpo"></div></aside>
+<section id="tour" role="dialog" aria-label="Tour pelo café" hidden></section>
+<main id="foco" hidden></main>
 <div id="avisos" aria-live="polite"></div>
 <div id="rede" role="status" hidden></div>
 <div id="carga"><p>Passando o café…</p><span class="barra"><i></i></span></div>

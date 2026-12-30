@@ -34,6 +34,9 @@ export function alturaEm(an, x, z) { // altura do piso: só muda em cima da esca
   return z < ESCADA.z1 && x > ESCADA.x0 && x < ESCADA.x1 ? ESCADA.alto * prende((ESCADA.x1 - x) / (ESCADA.x1 - ESCADA.patamar), 0, 1) : 0;
 }
 
+// O relógio de parede, entre a estante e o balcão: x, y, z.
+export const RELOGIO = [-4.15, 3.05, SALA.z0 + .12];
+
 // A Roda de Perguntas: quatro tapetes no chão da biblioteca. Você responde andando até um deles.
 export const RODA = { an: 1, x: -3.6, z: 2.2, lado: 2.1 };
 export const TAPETES = ['A', 'B', 'C', 'D'].map((letra, i) => ({ an: 1, letra, cor: ['#a8322a', '#2c5f8f', '#b98324', '#3b7350'][i], x: RODA.x + (i % 2 ? .5 : -.5) * RODA.lado, z: RODA.z + (i > 1 ? .5 : -.5) * RODA.lado }));
@@ -55,7 +58,7 @@ for (const c of CABINES) { poe(1, c.x + c.d / 2 + .3, c.z, -PI / 2, 'conforto', 
 
 // Lugares com alguma coisa para fazer. "caixa" é a área clicável: x0,y0,z0,x1,y1,z1. "abre" é o painel, quando não tem o mesmo nome.
 export const ZONAS = [
-  { id: 'checkin', nome: 'Fazer check-in', x: -2.5, z: -3.95, alvo: [-2.45, 1.75, -4.9], caixa: [-3.2, 0, -5.3, -1.6, 1.75, -4.4] },
+  { id: 'checkin', nome: 'Começar a estudar', x: -2.5, z: -3.95, alvo: [-2.45, 1.75, -4.9], caixa: [-3.2, 0, -5.3, -1.6, 1.75, -4.4] },
   { id: 'cardapio', nome: 'Pedir um café', x: -.95, z: -3.95, alvo: [-.9, 1.75, -4.9], caixa: [-1.6, 0, -7.5, 3.4, 3.4, -4.4] },
   { id: 'trilhas', nome: 'Abrir as trilhas de estudo', x: -6.3, z: -6.45, alvo: [-6.3, 2.5, -7.2], caixa: [-9.5, 0, -7.5, -5.1, 4.2, -7] },
   { id: 'mural', nome: 'Ler o mural', x: 4.7, z: -6.3, alvo: [4.7, 2.85, -7.3], caixa: [3.7, .9, -7.5, 5.7, 2.8, -7.2] },

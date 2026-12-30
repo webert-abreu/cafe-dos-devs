@@ -1,6 +1,6 @@
 # Café dos Devs
 
-Uma cafeteria virtual para estudar programação e IA com outras pessoas, direto no navegador. Você escolhe um personagem, faz check-in, senta perto da lareira, liga o relógio e estuda ouvindo jazz.
+Uma cafeteria virtual para estudar programação e IA com outras pessoas, direto no navegador. Você escolhe um personagem, senta perto da lareira, liga o relógio e estuda ouvindo jazz.
 
 **[Jogar agora no navegador](https://webert-abreu.github.io/cafe-dos-devs/)** (entre com a conta do GitHub para encontrar outras pessoas, ou jogue sozinho, sem conta)
 
@@ -27,11 +27,14 @@ Para chamar quem está na mesma rede, ligue com `REDE=1` e passe o endereço do 
 
 ## O que dá para fazer
 
-- **Check-in diário.** Diga o que vai estudar. Cada dia seguido aumenta a sequência, e sete check-ins completam o cartão fidelidade.
-- **Relógio de estudo.** Sessões de 15 a 90 minutos. Os minutos viram XP e grãos, e estudar com alguém na mesma mesa rende 20% a mais.
+- **Tour de chegada.** Cinco paradas rápidas mostram para que serve cada canto. Dá para pular, e para rever em `?`.
+- **Um clique para estudar.** Diga o assunto e o tempo: seu personagem acha uma mesa e o relógio começa.
+- **Check-in diário.** Começar a estudar já marca presença. Cada dia seguido aumenta a sequência, e sete check-ins completam o cartão fidelidade.
+- **Relógio de estudo.** Sessões de 15 a 90 minutos, com pausa, tela de foco, lista de passos e descanso cronometrado. Os minutos viram XP e grãos, e estudar com alguém na mesma mesa rende 20% a mais.
 - **Embalo.** Quanto mais tempo seguido, mais cada minuto vale, até 50% a mais. Uma pausa de até dez minutos não quebra o embalo.
+- **Pé de café.** Cresce com os minutos estudados. Com 120 minutos amadurece e dá uma colheita, e são seis variedades.
 - **Surpresas e álbum.** Enquanto você estuda, aparecem surpresas com grãos, XP ou uma das 24 figurinhas sobre a história da computação.
-- **Conquistas e baús.** Dezoito conquistas para completar e três baús por semana, conforme os minutos estudados.
+- **Conquistas e baús.** Vinte conquistas para completar e três baús por semana, conforme os minutos estudados.
 - **Dois andares.** O salão tem mesas em L, cantos estofados e três sofás na lareira. A escada leva à biblioteca, com cabines de foco e poltronas.
 - **Trilhas.** Lições curtas de programação e de IA, com três perguntas cada.
 - **Desafio do dia.** Um exercício de JavaScript com editor e testes na hora. O código roda isolado, no navegador de quem escreveu.

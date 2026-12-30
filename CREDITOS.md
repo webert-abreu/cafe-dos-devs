@@ -36,3 +36,7 @@ Modelos e movimentos da [Microsoft Rocketbox Avatar Library](https://github.com/
 ## Ícones e o resto do cenário
 
 Desenhados pelo próprio código deste projeto, licença MIT.
+
+## Letras
+
+- **Lexend**, do The Lexend Project, e **Figtree**, do The Figtree Project. As duas usam a SIL Open Font License 1.1. O texto das licenças está em `publico/fontes/`.

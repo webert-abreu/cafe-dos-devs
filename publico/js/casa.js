@@ -1,7 +1,7 @@
 // A sala: quem está, onde está, quanto estudou e o que ganhou.
 // Não sabe nada de rede. No servidor ela conversa por WebSocket; no modo solo, roda dentro do navegador.
 import { ASSENTOS, ENTRADA, RODA, SALAS, TRAJETO, tapeteEm } from './planta.js';
-import { BAUS, CARDAPIO, CONQUISTAS, ESPERA_EMBALO, MAX_SURPRESAS, PRIMEIRA_SURPRESA, PROXIMA_SURPRESA, GRAO_MINUTO, LOJA, META_CASA, METAS, MIN_BONUS, PREMIO_MISSAO, SELOS, TEMAS, XP_MINUTO, arrumaAvatar, embaloEntre, missoesDe, nivel, numeroDoDia, sorteiaPremio } from './regras.js';
+import { BAUS, CARDAPIO, COLHEITA, CONQUISTAS, ESPERA_EMBALO, MAX_SURPRESAS, PRIMEIRA_SURPRESA, PROXIMA_SURPRESA, GRAO_MINUTO, LOJA, META_CASA, METAS, MIN_BONUS, PREMIO_MISSAO, SELOS, TEMAS, XP_MINUTO, arrumaAvatar, embaloEntre, missoesDe, nivel, numeroDoDia, sorteiaPremio } from './regras.js';
 import { LICOES, PERGUNTAS } from './licoes.js';
 import { desafioDe } from './desafios.js';
 
@@ -36,7 +36,7 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
   // o que entrou no jogo depois: perfis antigos ganham os campos e o que dá para contar do histórico
   function completa(p) {
     if (!p.cont) { const t = k => Object.values(p.dias).reduce((s, d) => s + (d[k] || 0), 0); p.cont = { des: t('des'), rod: t('rod'), dia: t('dia'), subiu: 0, embalo: 0, junto: 0 }; }
-    p.album ??= []; p.provou ??= []; p.conq ??= []; p.surp ??= 0; p.baus ??= { ini: '', n: 0 }; return p;
+    p.album ??= []; p.provou ??= []; p.conq ??= []; p.surp ??= 0; p.baus ??= { ini: '', n: 0 }; p.pe ??= { min: 0, n: 0 }; return p;
   }
   const daSemana = p => { const ini = segundaDe(hoje()); return Object.entries(p.dias).reduce((s, [d, v]) => d >= ini ? s + v.min : s, 0); };
   function placar() {
@@ -58,7 +58,7 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
     if (ja) return vai(); j.copiando = setTimeout(vai, Math.max(1000, 15000 - (Date.now() - (j.copiou ?? 0))) / velocidade); j.copiando.unref?.();
   }
   // o que os outros enxergam
-  const publico = j => ({ id: j.id, nome: j.nome, av: j.p.av, usa: j.p.usa, n: nivel(j.p.xp).n, an: j.an, x: j.x, z: j.z, r: j.r, a: j.a, s: j.s, foco: j.foco ? { ini: j.foco.ini, fim: j.foco.fim, tema: j.foco.tema, base: j.foco.base } : null, xic: j.xic });
+  const publico = j => ({ id: j.id, nome: j.nome, av: j.p.av, usa: j.p.usa, n: nivel(j.p.xp).n, an: j.an, x: j.x, z: j.z, r: j.r, a: j.a, s: j.s, foco: j.foco ? { ini: j.foco.ini, fim: j.foco.fim, tema: j.foco.tema, base: j.foco.base, pausa: j.foco.pausa } : null, xic: j.xic });
 
   function ganha(j, { xp = 0, graos = 0, por = '' }) {
     const antes = nivel(j.p.xp).n; j.p.xp += xp; j.p.graos += graos;
@@ -82,18 +82,19 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
   // ---------- estudo ----------
   // Cada minuto sentado e com o foco ligado vale ponto. Estudar com alguém na mesma mesa rende 20% a mais.
   function credita(j, agora = Date.now()) {
-    const f = j.foco; if (!f) return;
+    const f = j.foco; if (!f || f.pausa) return;
     const ate = Math.min(agora, f.fim), min = (ate - f.visto) * velocidade / 60000; if (min <= 0) return; f.visto = ate;
-    const mesa = ASSENTOS[j.s]?.mesa, junto = [...gente.values()].some(o => o !== j && o.foco && ASSENTOS[o.s]?.mesa === mesa);
+    const mesa = ASSENTOS[j.s]?.mesa, junto = [...gente.values()].some(o => o !== j && o.foco && !o.foco.pausa && ASSENTOS[o.s]?.mesa === mesa);
     const doce = Math.min(min, j.bonus?.min ?? 0); let k = 1 + embaloEntre(f.base + f.min, f.base + f.min + min) / 100 + (junto ? .2 : 0) + (doce > 0 ? j.bonus.pct / 100 * doce / min : 0);
     if (j.bonus) { j.bonus.min -= min; if (j.bonus.min <= 0) j.bonus = null; }
-    f.min += min; f.junto ||= junto; f.xp += min * XP_MINUTO * k; f.graos += min * GRAO_MINUTO * k; j.p.total += min; diaDe(j.p).min += min; const n = j.p.cont; if (junto) n.junto += min; n.embalo = Math.max(n.embalo, Math.round((f.base + f.min) * 100) / 100);
+    f.min += min; f.junto ||= junto; f.xp += min * XP_MINUTO * k; f.graos += min * GRAO_MINUTO * k; j.p.total += min; j.p.pe.min += min; diaDe(j.p).min += min; const n = j.p.cont; if (junto) n.junto += min; n.embalo = Math.max(n.embalo, Math.round((f.base + f.min) * 100) / 100);
     j.falta -= min; let novas = 0; while (j.falta <= 0) { novas++; j.falta += entre(...PROXIMA_SURPRESA); } if (novas) surpresa(j, novas);
     const c = casaHoje(); c.min += min;
     if (!c.ok && c.min >= META_CASA) { c.ok = true; todos({ t: 'metacasa' }); for (const o of gente.values()) if (diaDe(o.p).min >= 5) { ganha(o, { graos: 25, por: 'Meta da casa batida!' }); if (o !== j) mandaPerfil(o); } }
     const xp = Math.floor(f.xp), graos = Math.floor(f.graos); if (xp || graos) { f.xp -= xp; f.graos -= graos; f.ganhoXp += xp; f.ganhoGraos += graos; ganha(j, { xp, graos }); }
     confere(j);
   }
+  function alarme(j, motivo, ms) { clearTimeout(j.foco.alarme); j.foco.alarme = setTimeout(() => encerra(j, motivo), ms); j.foco.alarme.unref?.(); }
   function encerra(j, motivo) {
     const f = j.foco; if (!f) return; credita(j); j.foco = null; clearTimeout(f.alarme);
     const cheio = f.min >= f.meta - .02, extra = cheio ? Math.round(f.meta / 5) : 0; if (extra) ganha(j, { xp: extra, graos: extra });
@@ -172,10 +173,14 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
     },
     foco(j, m) {
       if (j.s < 0 || j.foco || !pode(j, 'foco')) return; const min = METAS.includes(m.min) ? m.min : 25, t = Date.now();
-      j.foco = { tema: TEMAS[m.tema] ? m.tema : 'livre', meta: min, ini: t, visto: t, fim: t + min * 60000 / velocidade, base: j.embalo && t < j.embalo.ate ? j.embalo.min : 0, min: 0, xp: 0, graos: 0, ganhoXp: 0, ganhoGraos: 0, junto: false };
-      j.foco.alarme = setTimeout(() => encerra(j, 'tempo'), min * 60000 / velocidade + 60); j.foco.alarme.unref?.();
+      j.foco = { tema: TEMAS[m.tema] ? m.tema : 'livre', meta: min, ini: t, visto: t, fim: t + min * 60000 / velocidade, base: j.embalo && t < j.embalo.ate ? j.embalo.min : 0, pausa: 0, min: 0, xp: 0, graos: 0, ganhoXp: 0, ganhoGraos: 0, junto: false };
+      alarme(j, 'tempo', min * 60000 / velocidade + 60);
       todos({ t: 'foco', id: j.id, foco: publico(j).foco });
     },
+    // pausa: o relógio para e espera; se a pessoa não voltar a tempo, a sessão fecha com o que já foi feito
+    pausa(j) { const f = j.foco; if (!f || f.pausa || !pode(j, 'foco')) return; credita(j); f.pausa = Date.now(); alarme(j, 'pausa', ESPERA_EMBALO * 60000 / velocidade); todos({ t: 'foco', id: j.id, foco: publico(j).foco }); },
+    continua(j) { const f = j.foco; if (!f?.pausa) return; const t = Date.now(), d = t - f.pausa; f.ini += d; f.fim += d; f.visto = t; f.pausa = 0; alarme(j, 'tempo', f.fim - t + 60); todos({ t: 'foco', id: j.id, foco: publico(j).foco }); },
+    colhe(j) { const q = j.p.pe; if (q.min < COLHEITA.min || !pode(j, 'abre')) return; q.min -= COLHEITA.min; q.n++; ganha(j, { xp: COLHEITA.xp, graos: COLHEITA.graos }); surpresa(j); j.manda({ t: 'colheita', n: q.n }); mandaPerfil(j); copia(j, true); },
     abre(j) { // abrir uma surpresa
       if (!j.p.surp || !pode(j, 'abre')) return; j.p.surp--; const o = sorteiaPremio(j.p.album); if (o.carta && !o.repetida) j.p.album.push(o.carta); ganha(j, { xp: o.xp, graos: o.graos }); j.manda({ t: 'premio', ...o, resta: j.p.surp }); mandaPerfil(j);
     },

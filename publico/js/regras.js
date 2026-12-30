@@ -38,6 +38,12 @@ export function sorteiaPremio(album, r = Math.random) {
 // ---------- baús da semana ----------
 export const BAUS = [[60, 20], [150, 40], [300, 80]]; // [minutos na semana, grãos]; cada baú também traz uma surpresa
 
+// ---------- pé de café: cresce com os minutos de estudo e, maduro, dá uma colheita ----------
+export const PE = [[0, 'Semente'], [5, 'Broto'], [25, 'Mudinha'], [50, 'Pé jovem'], [80, 'Florido'], [120, 'Maduro']]; // [a partir do minuto, nome]
+export const COLHEITA = { min: 120, graos: 60, xp: 20 };
+export const VARIEDADES = [['Catuaí Vermelho', '#e23b28', '#2b63c6'], ['Bourbon Amarelo', '#ffc629', '#0b6e4f'], ['Mundo Novo', '#c3202f', '#f08a24'], ['Geisha', '#f2603c', '#7b3fc4'], ['Arara', '#ffd23f', '#d4481f'], ['Laurina', '#d92c4a', '#1c8fa3']].map(([nome, fruto, vaso]) => ({ nome, fruto, vaso }));
+export function pe(p) { const min = p?.pe?.min ?? 0, n = p?.pe?.n ?? 0, i = PE.findLastIndex(e => min >= e[0]), px = PE[i + 1] ?? null; return { min, n, i, nome: PE[i][1], px, k: Math.min(1, min / COLHEITA.min), pronto: min >= COLHEITA.min, var: VARIEDADES[n % VARIEDADES.length] }; }
+
 // ---------- conquistas: "tem" olha o perfil e diz quanto já foi ----------
 const c = (p, k) => p.cont?.[k] ?? 0, completas = p => Object.values(p.licoes).filter(n => n === 3).length;
 export const CONQUISTAS = [
@@ -58,6 +64,8 @@ export const CONQUISTAS = [
   { id: 'mural', nome: 'Quem ensina aprende', nota: 'Deixe 5 bilhetes no mural', n: 5, graos: 50, tem: p => c(p, 'dia') },
   { id: 'paladar', nome: 'Paladar apurado', nota: 'Prove as 6 bebidas da casa', n: 6, graos: 50, tem: p => p.provou?.length ?? 0 },
   { id: 'juntos', nome: 'Boa companhia', nota: 'Estude 60 minutos com alguém na mesa', n: 60, graos: 60, tem: p => c(p, 'junto') },
+  { id: 'colheita', nome: 'Primeira colheita', nota: 'Cuide de um pé de café até o fim', n: 1, graos: 30, tem: p => p.pe?.n ?? 0 },
+  { id: 'fazenda', nome: 'Fazenda própria', nota: 'Colha as 6 variedades', n: 6, graos: 150, tem: p => p.pe?.n ?? 0 },
   { id: 'album', nome: 'Álbum completo', nota: 'Junte as 24 figurinhas', n: 24, graos: 300, tem: p => p.album?.length ?? 0 },
 ];
 
