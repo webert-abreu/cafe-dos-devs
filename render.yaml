@@ -9,7 +9,7 @@ services:
     startCommand: node servidor.js
     healthCheckPath: /saude
     buildFilter:
-      paths: [servidor.js, login.js, package.json, render.yaml, publico/js/**]
+      paths: [servidor.js, login.js, package.json, render.yaml, publico/**]
     envVars:
       - key: NODE_VERSION
         value: "22"
