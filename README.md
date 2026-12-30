@@ -2,7 +2,7 @@
 
 Uma cafeteria virtual para estudar programação e IA com outras pessoas, direto no navegador. Você escolhe um personagem, faz check-in, senta perto da lareira, liga o relógio e estuda ouvindo jazz.
 
-**[Jogar agora no navegador](https://webert-abreu.github.io/cafe-dos-devs/)** (modo solo, sem outras pessoas)
+**[Jogar agora no navegador](https://webert-abreu.github.io/cafe-dos-devs/)** (entre com a conta do GitHub para encontrar outras pessoas, ou jogue sozinho, sem conta)
 
 ![A cafeteria à noite, com várias pessoas estudando](docs/cafeteria.jpg)
 
