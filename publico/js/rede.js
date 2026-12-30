@@ -5,13 +5,25 @@ import { SERVIDOR } from './endereco.js';
 
 const DADOS = 'cafe:solo';
 export const guarda = { le: (k, d = null) => { try { return JSON.parse(localStorage.getItem('cafe:' + k)) ?? d; } catch { return d; } }, poe: (k, v) => { try { localStorage.setItem('cafe:' + k, JSON.stringify(v)); } catch {} } };
-const responde = async (url, ms) => { try { const r = await fetch(new URL('saude', url), { cache: 'no-store', signal: AbortSignal.timeout(ms) }); return r.ok && (r.headers.get('content-type') || '').includes('json'); } catch { return false; } };
-/** { url } com o servidor pronto, { url: null } no modo solo, ou { espera } enquanto o servidor acorda (vira o endereço, ou null se não acordar). */
+const responde = async (url, ms) => { try { const r = await fetch(new URL('saude', url), { cache: 'no-store', signal: AbortSignal.timeout(ms) }); return r.ok && (r.headers.get('content-type') || '').includes('json') ? await r.json() : null; } catch { return null; } };
+/** { url, login } com o servidor pronto (login: precisa de conta do GitHub), { url: null } no modo solo, ou { espera } enquanto o servidor acorda (vira { url, login }, ou null se não acordar). */
 export async function achaServidor() {
   if (new URLSearchParams(location.search).has('solo')) return { url: null };
-  if (await responde(location.href, 6000)) return { url: location.origin };
+  const aqui = await responde(location.href, 6000); if (aqui) return { url: location.origin, login: !!aqui.login };
   if (!SERVIDOR) return { url: null };
-  return { espera: (async () => { for (const fim = Date.now() + 150000; Date.now() < fim; await new Promise(r => setTimeout(r, 2000))) if (await responde(SERVIDOR + '/', 25000)) return SERVIDOR; return null; })() };
+  return { espera: (async () => { for (const fim = Date.now() + 150000; Date.now() < fim; await new Promise(r => setTimeout(r, 2000))) { const s = await responde(SERVIDOR + '/', 25000); if (s) return { url: SERVIDOR, login: !!s.login }; } return null; })() };
+}
+
+// ---------- conta do GitHub ----------
+/** Quem está com login feito neste navegador: { login }, ou null. Quem confere de verdade é o servidor. */
+export function conta() { try { const [t] = guarda.le('passe').split('.'), o = JSON.parse(atob(t.replace(/-/g, '+').replace(/_/g, '/'))); return o.ate > Date.now() ? { login: o.login } : null; } catch { return null; } }
+export function vaiLogin(servidor) { const n = crypto.randomUUID(), u = new URL(location.href); u.hash = ''; sessionStorage.setItem('cafe:ida', n); addEventListener('pageshow', e => { if (e.persisted) location.reload(); }); location.assign(`${servidor}/entrar?${new URLSearchParams({ volta: u.href, n })}`); }
+/** Na volta do GitHub o passe vem depois do #, que não sai do navegador. Só vale se foi esta aba que pediu. Devolve um recado se deu errado. */
+export function voltaDoLogin() {
+  const q = new URLSearchParams(location.hash.slice(1)), n = sessionStorage.getItem('cafe:ida'); if (!q.has('passe') && !q.has('login')) return '';
+  history.replaceState(null, '', location.pathname + location.search); sessionStorage.removeItem('cafe:ida'); if (!n || q.get('n') !== n) return '';
+  if (q.has('passe')) { guarda.poe('passe', q.get('passe')); return ''; }
+  return q.get('login') === 'recusado' ? 'Você cancelou o login no GitHub.' : 'O GitHub não respondeu direito. Tente entrar de novo.';
 }
 
 function solo({ oi, aoReceber }) {

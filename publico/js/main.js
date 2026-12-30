@@ -4,13 +4,14 @@ import { livre, mede, noCaminho, rota } from './caminho.js';
 import { CARDAPIO, CONQUISTAS, TEMAS, arrumaAvatar, embalo, proximoEmbalo, sorteiaAvatar } from './regras.js';
 import { criaCena } from './cena.js';
 import { BARISTA, Pessoa } from './pessoas.js';
-import { achaServidor, conecta, guarda } from './rede.js';
+import { achaServidor, conecta, conta, guarda, vaiLogin, voltaDoLogin } from './rede.js';
 import { criaMusica, som } from './musica.js';
 import { $, avisa, criaPaineis, criador, graos, h, ico } from './interface.js';
 
 const PI = Math.PI, VEL = 2.35, toque = matchMedia('(pointer: coarse)').matches, digitando = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName) && document.activeElement.type !== 'range';
 const suave = (a, b, k) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * k; };
-const J = { perfil: null, casa: { min: 0 }, placar: [], mural: [], bonus: null, toque, aoFechar() { previa(null); }, chave: () => guarda.le('chave', '') };
+const J = { perfil: null, casa: { min: 0 }, placar: [], mural: [], bonus: null, toque, aoFechar() { previa(null); }, chave: () => guarda.le('chave', ''), conta: () => J.solo ? null : J.comLogin ? conta() : null, troca() { const sai = () => { guarda.poe('passe', ''); location.reload(); }; if (!eu) return sai(); J.aoCopiar = sai; J.manda('copia'); setTimeout(sai, 1200); } };
+const ondeCopia = () => J.comLogin && conta() ? 'copia@' + conta().login : 'copia'; // uma cópia do progresso para cada conta usada neste navegador
 const gente = new Map(); let C, net, eu = null, caminho = null, depois = null, paineis, roda = null, proximaZona = null, travado = false;
 const zonaRoda = ZONAS.find(z => z.id === 'roda'), escadaDe = an => ZONAS.find(z => z.id === (an ? 'descer' : 'subir')), painelDe = z => z.abre ?? z.id;
 const festa = (g, y, n) => { if (g.an === eu?.an) C.festa(g.x, y, g.z, n); };
@@ -22,7 +23,7 @@ class Alguem {
     this.p = new Pessoa(d.av, d.usa); C.cena.add(this.p.raiz); this.p.raiz.position.set(d.x, alturaEm(this.an, d.x, d.z), d.z); this.p.raiz.rotation.y = d.r; if (d.s >= 0) { this.p.sentaEm(ASSENTOS[d.s]); this.p.senta = 1; } if (d.xic) this.p.daXicara(d.xic); this.p.mostraEstudo(!!d.foco && d.s >= 0);
     this.el = h('div', { className: 'nome' }); this.fala = h('p', { hidden: true }); this.st = h('small'); this.b = h('b'); this.el.append(this.fala, this.b); $('#nomes').append(this.el); this.rotulo();
   }
-  rotulo() { this.b.replaceChildren(this.nome, h('em', {}, `${this.n}`), this.foco ? this.st : ''); this.el.className = 'nome ' + (this.usa?.placa ?? ''); this.el.classList.toggle('eu', this === eu); if (this.foco) { this.st.className = this.foco.tema; this.st.textContent = { prog: 'código', ia: 'IA', livre: 'foco' }[this.foco.tema]; } }
+  rotulo() { this.b.replaceChildren(h('span', { className: 'quem' }, this.nome), h('em', {}, `${this.n}`), this.foco ? this.st : ''); this.el.className = 'nome ' + (this.usa?.placa ?? ''); this.el.classList.toggle('eu', this === eu); if (this.foco) { this.st.className = this.foco.tema; this.st.textContent = { prog: 'código', ia: 'IA', livre: 'foco' }[this.foco.tema]; } }
   veste(av, usa) { this.av = av; this.usa = usa; this.p.veste(av, usa); this.rotulo(); }
   diz(t) { this.fala.textContent = t; this.fala.hidden = true; void this.fala.offsetWidth; this.fala.hidden = false; clearTimeout(this.cala); this.cala = setTimeout(() => { this.fala.hidden = true; }, Math.min(9000, 2800 + t.length * 60)); }
   anda(dt, t) {
@@ -65,9 +66,9 @@ const M = {
     Object.assign(J, { perfil: m.perfil, casa: m.casa, placar: m.placar, mural: m.mural, bonus: null }); travado = false; caminho = depois = null; if (C.andar !== (m.eu.an ?? 0)) C.mostra(m.eu.an ?? 0); C.centra(); eu = { id: m.eu.id, an: m.eu.an ?? 0 }; eu = new Alguem(m.eu); gente.set(eu.id, eu); eu.rotulo(); for (const g of m.gente) if (g.id !== eu.id) gente.set(g.id, new Alguem(g));
     $('#linhas').replaceChildren(); m.conversa.forEach(linha); $('#entrada').hidden = true; $('#hud').hidden = false; $('#rede').hidden = true; modo = 'jogo'; C.cam.quer = 8.6; C.zoom(1); C.segue(m.eu.x, 0, m.eu.z, 0, true); setTimeout(() => C.prepara(1).catch(() => {}), 4000); C.mural(J.mural); C.placar(J.placar, J.casa); mudaRoda(m.roda); hud(); mudaAcoes(); if (!m.perfil.total && !m.perfil.checkin && !guarda.le('viu')) { guarda.poe('viu', 1); paineis.abre('ajuda'); }
   },
-  erro(m) { if (modo === 'jogo') { $('#rede').textContent = m.m + ' Recarregue para entrar de novo.'; $('#rede').hidden = false; return; } const e = $('#erro'); e.textContent = m.m; e.hidden = false; $('#entrar').disabled = false; if (m.codigo) guarda.poe('chave', ''); },
-  copia(m) { guarda.poe('copia', m.c); },
-  apagado() { for (const k of ['chave', 'copia', 'nome', 'av', 'solo']) localStorage.removeItem('cafe:' + k); location.reload(); },
+  erro(m) { if (modo === 'jogo') { $('#rede').textContent = m.m + ' Recarregue para entrar de novo.'; $('#rede').hidden = false; return; } const e = $('#erro'); e.textContent = m.m; e.hidden = false; $('#entrar').disabled = false; if (m.codigo) guarda.poe('chave', ''); if (m.login) { guarda.poe('passe', ''); J.pinta(); } },
+  copia(m) { guarda.poe(ondeCopia(), m.c); J.aoCopiar?.(); },
+  apagado() { for (const k of ['chave', 'passe', ondeCopia(), 'nome', 'av', 'solo']) localStorage.removeItem('cafe:' + k); location.reload(); },
   entrou(m) { gente.get(m.p.id)?.fim(); gente.set(m.p.id, new Alguem(m.p)); som.toca('clique'); hud(); }, saiu(m) { gente.get(m.id)?.fim(); gente.delete(m.id); hud(); },
   andar(m) { const g = gente.get(m.id); if (!g || g === eu) return; Object.assign(g, { an: m.an, x: m.x, z: m.z, alvo: null, vel: 0 }); g.p.raiz.position.set(m.x, alturaEm(m.an, m.x, m.z), m.z); },
   surpresa() { som.toca('certo'); avisa('Apareceu uma surpresa para você!'); }, premio(m) { som.toca(m.tipo === 'dourado' || m.carta && !m.repetida ? 'nivel' : 'moeda'); festa(eu, 1.6, 24); paineis.premio(m); }, conquista() {},
@@ -139,15 +140,23 @@ J.retrato = it => it.tipo === 'placa' ? h('div', { className: 'amostra nome ' + 
 // ---------- entrada ----------
 let desvio = 0, modo = 'entrada', prev = null, avatar = null;
 function previa(av, salvou) { if (modo === 'entrada') { prev?.veste(avatar, {}); return; } if (av) { eu.p.veste(av, eu.usa); J.vendo = true; } else if (J.vendo) { J.vendo = false; if (!salvou) eu.p.veste(eu.av, eu.usa); } } J.previa = previa;
-function telaEntrada(achado) {
+function telaEntrada(achado, recado) {
   let servidor = achado.url ?? null, pronto = !achado.espera, querendo = false; // o servidor pode estar acordando enquanto a pessoa escolhe quem vai ser
-  avatar = guarda.le('av') ? arrumaAvatar(guarda.le('av')) : sorteiaAvatar(); $('#nome').value = guarda.le('nome', ''); prev = new Pessoa(avatar, {}); C.retrato(prev); const c = criador(avatar, () => { previa(); prev.pronta?.then(() => prev?.emote('acenar')); }); $('#opcoes').replaceChildren(c.cx); $('#sortear').onclick = () => c.sorteia(); $('#entrada').hidden = false; if (guarda.le('chave')) $('#tenho').hidden = true;
-  $('#tenho').onclick = () => { $('#campocodigo').hidden = false; $('#tenho').hidden = true; $('#codigo').focus(); }; if (!toque) $('#nome').focus();
+  avatar = guarda.le('av') ? arrumaAvatar(guarda.le('av')) : sorteiaAvatar(); $('#nome').value = guarda.le('nome', ''); prev = new Pessoa(avatar, {}); C.retrato(prev); const c = criador(avatar, () => { previa(); prev.pronta?.then(() => prev?.emote('acenar')); }); $('#opcoes').replaceChildren(c.cx); $('#sortear').onclick = () => c.sorteia(); $('#entrada').hidden = false; 
+  // com login, o nome vem do GitHub; sem login (rodando no seu computador ou sozinho), a pessoa escolhe
+  J.comLogin = achado.login ?? !!achado.espera;
+  J.pinta = () => {
+    const com = J.comLogin, c = com ? conta() : null; $('#entrar').replaceChildren(...(com && !c ? [ico('github'), 'Entrar com o GitHub'] : ['Entrar na cafeteria'])); $('#camponome').hidden = $('#nome').disabled = com; $('#conta').hidden = !com;
+    $('#conta').replaceChildren(...(c ? ['Você entra como ', h('b', {}, c.login), '. ', h('button', { type: 'button', className: 'link', onclick: J.troca }, 'Usar outra conta')] : ['Seu nome aqui dentro é o seu usuário do GitHub. O jogo só lê o que já é público no seu perfil.']));
+    $('#sozinho').hidden = com; $('#tenho').textContent = com ? 'Jogar sozinho, sem conta' : 'Já tenho um código'; $('#tenho').hidden = !com && (!!guarda.le('chave') || !$('#campocodigo').hidden);
+  };
+  J.pinta(); if (recado) { $('#erro').textContent = recado; $('#erro').hidden = false; }
+  $('#tenho').onclick = () => { if (J.comLogin) return $('#sozinho').onclick(); $('#campocodigo').hidden = false; $('#tenho').hidden = true; $('#codigo').focus(); }; if (!toque) $(J.comLogin ? '#entrar' : '#nome').focus();
   const mostraEspera = setTimeout(() => { $('#acorda').hidden = pronto; }, 2500), acordou = () => { pronto = true; clearTimeout(mostraEspera); $('#acorda').hidden = true; };
-  achado.espera?.then(u => { if (pronto) return; servidor = u; acordou(); if (!u) { $('#erro').textContent = 'A cafeteria não acordou agora. Dá para entrar sozinho e tentar de novo mais tarde.'; $('#erro').hidden = false; $('#entrar').textContent = 'Entrar sozinho'; $('#entrar').disabled = false; } else if (querendo) entra(); });
-  $('#sozinho').onclick = () => { if (!$('#criar').reportValidity()) return; servidor = null; acordou(); som.abre(); J.musica.liga(); entra(); };
+  achado.espera?.then(s => { if (pronto) return; servidor = s?.url ?? null; J.comLogin = !!s?.login; acordou(); J.pinta(); if (!s) { $('#erro').textContent = 'A cafeteria não acordou agora. Dá para entrar sozinho e tentar de novo mais tarde.'; $('#erro').hidden = false; $('#entrar').textContent = 'Entrar sozinho'; $('#entrar').disabled = false; } else if (querendo) entra(); });
+  $('#sozinho').onclick = () => { if (!$('#criar').reportValidity()) return; servidor = null; J.comLogin = false; acordou(); som.abre(); J.musica.liga(); entra(); };
   $('#criar').onsubmit = e => { e.preventDefault(); $('#erro').hidden = true; $('#entrar').disabled = true; som.abre(); J.musica.liga(); if (pronto) return entra(); querendo = true; $('#entrar').textContent = 'Acordando a cafeteria…'; $('#acorda').hidden = false; };
-  function entra() { $('#entrar').disabled = true; $('#entrar').textContent = 'Entrar na cafeteria'; const cod = $('#codigo').value.trim(); net?.fecha(); net = conecta({ servidor, oi: () => ({ nome: guarda.le('nome') && eu ? guarda.le('nome') : $('#nome').value, av: eu ? eu.av : avatar, chave: cod && !eu ? cod : guarda.le('chave', ''), codigo: cod && !eu ? 1 : 0, copia: servidor && !(cod && !eu) ? guarda.le('copia') ?? undefined : undefined }), aoReceber: m => { try { M[m.t]?.(m); } catch (x) { console.error(m.t, x); } }, aoCair: n => { $('#rede').textContent = n > 2 ? 'Sem conexão com a cafeteria. Tentando de novo…' : 'Reconectando…'; $('#rede').hidden = modo !== 'jogo'; if (modo !== 'jogo') { $('#erro').textContent = 'Não consegui falar com a cafeteria. Tentando de novo…'; $('#erro').hidden = false; } } }); J.solo = net.solo; J.manda = net.manda; };
+  function entra() { $('#entrar').disabled = true; if (J.comLogin && !conta()) { guarda.poe('av', avatar); $('#entrar').textContent = 'Abrindo o GitHub…'; return vaiLogin(servidor); } $('#entrar').textContent = 'Entrar na cafeteria'; const cod = $('#codigo').value.trim(); net?.fecha(); net = conecta({ servidor, oi: () => ({ nome: guarda.le('nome') && eu ? guarda.le('nome') : $('#nome').value || conta()?.login || 'Dev', av: eu ? eu.av : avatar, passe: J.comLogin ? guarda.le('passe', '') : undefined, chave: cod && !eu ? cod : guarda.le('chave', ''), codigo: cod && !eu ? 1 : 0, copia: servidor && !(cod && !eu) ? guarda.le(ondeCopia()) ?? undefined : undefined }), aoReceber: m => { try { M[m.t]?.(m); } catch (x) { console.error(m.t, x); } }, aoCair: n => { $('#rede').textContent = n > 2 ? 'Sem conexão com a cafeteria. Tentando de novo…' : 'Reconectando…'; $('#rede').hidden = modo !== 'jogo'; if (modo !== 'jogo') { $('#erro').textContent = 'Não consegui falar com a cafeteria. Tentando de novo…'; $('#erro').hidden = false; } } }); J.solo = net.solo; J.manda = net.manda; };
 }
 
 // ---------- controles ----------
@@ -179,9 +188,10 @@ function mostraMusica(f) { $('#btmusica').replaceChildren(ico('nota'), h('span',
 
 // ---------- laço ----------
 async function comeca() {
+  const recado = voltaDoLogin();
   C = await criaCena($('#mundo'), k => { $('#carga i').style.width = k * 100 + '%'; }); const achado = await achaServidor(); J.musica = criaMusica(() => net?.agora() ?? Date.now(), mostraMusica); paineis = criaPaineis(J); mostraMusica(null);
   barista.p = new Pessoa({}, {}, BARISTA); C.cena.add(barista.p.raiz);
-  const etiqueta = controles(); telaEntrada(achado); let antes = performance.now(), hora = 0; const fixo = new URLSearchParams(location.search).get('hora');
+  const etiqueta = controles(); telaEntrada(achado, recado); let antes = performance.now(), hora = 0; const fixo = new URLSearchParams(location.search).get('hora');
   const quadro = agora => { requestAnimationFrame(quadro); const dt = Math.min(.05, (agora - antes) / 1000), t = agora / 1000; C.mede((agora - antes) / 1000); antes = agora; if ((hora -= dt) < 0) { hora = 20; const d = new Date(); C.hora(fixo ? +fixo : d.getHours() + d.getMinutes() / 60); }
     animaBarista(dt, t); C.atualiza(dt, t);
     barista.p.raiz.visible = modo === 'jogo' && !C.andar; if (modo === 'entrada') { prev.raiz.rotation.y = .18 + Math.sin(t * .5) * .3; prev.anima(dt, t, 0); }

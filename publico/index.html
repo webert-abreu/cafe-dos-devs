@@ -24,8 +24,9 @@ addEventListener('error', () => { const s = sessionStorage, k = 'cafe:recarga'; 
   <form id="criar" autocomplete="off">
     <h1>Café dos Devs</h1>
     <p class="lema">Escolha quem você é, sente, estude programação ou IA e volte amanhã.</p>
-    <label class="campo" for="nome">Seu nome<input id="nome" maxlength="16" minlength="2" required placeholder="Como te chamam?" autocomplete="nickname"></label>
+    <label class="campo" id="camponome" for="nome">Seu nome<input id="nome" maxlength="16" minlength="2" required placeholder="Como te chamam?" autocomplete="nickname"></label>
     <div id="opcoes"></div>
+    <p id="conta" hidden></p>
     <p id="erro" role="alert" hidden></p>
     <p id="acorda" role="status" hidden>A cafeteria está acordando, pode levar 1 minuto. <button type="button" class="link" id="sozinho">Entrar sozinho agora</button></p>
     <div class="botoes"><button type="button" id="sortear" class="leve">Sortear</button><button class="principal" id="entrar">Entrar na cafeteria</button></div>

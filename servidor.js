@@ -2,7 +2,7 @@
 //   node servidor.js              só neste computador: http://localhost:51980
 //   REDE=1 node servidor.js       abre para a sua rede local
 //   PORT, HOST, DADOS, MAX_PESSOAS e FUSO também podem ser definidos
-//   Para a internet: ORIGENS, SEGREDO e PROXY (veja o README)
+//   Para a internet: ORIGENS, SEGREDO, PROXY e o login com o GitHub (veja o README)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,6 +11,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { criaCasa } from './publico/js/casa.js';
+import { criaLogin } from './login.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), RAIZ = path.join(AQUI, 'publico');
 const PORTA = Number(process.env.PORT || 51980);
@@ -46,7 +47,13 @@ const lacre = SEGREDO.length < 16 ? null : {
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null; const o = JSON.parse(t); return o.pid === pid ? o.p : null;
   },
 };
-const casa = criaCasa({ dados, gravar, identifica, lacre, max: MAX, fuso: process.env.FUSO || 'America/Sao_Paulo', velocidade: Number(process.env.VELOCIDADE_TESTE || 1) });
+// Com LOGIN ou GITHUB_ID, só entra quem tem conta no GitHub. Sem eles, a pessoa escolhe um nome e recebe um código.
+const { LOGIN, GITHUB_ID, GITHUB_SEGREDO, GITHUB_SITE, GITHUB_API } = process.env;
+if ((LOGIN || GITHUB_ID) && SEGREDO.length < 16) { console.error('O login com o GitHub precisa de SEGREDO, um texto só seu com 16 letras ou mais.'); process.exit(1); }
+const login = LOGIN || GITHUB_ID ? criaLogin({ id: GITHUB_ID, segredo: GITHUB_SEGREDO, segredoPasse: SEGREDO, origens: ORIGENS, https: PROXY, site: GITHUB_SITE, api: GITHUB_API }) : null;
+if (login && !(GITHUB_ID && GITHUB_SEGREDO)) console.error('Faltam GITHUB_ID e GITHUB_SEGREDO: ninguém consegue entrar ainda.');
+const conta = login && (passe => { const p = login.confere(passe); return p && ['gh' + p.id, p.login]; });
+const casa = criaCasa({ dados, gravar, identifica, login: conta, lacre, max: MAX, fuso: process.env.FUSO || 'America/Sao_Paulo', velocidade: Number(process.env.VELOCIDADE_TESTE || 1) });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { casa.fecha(); salva(); for (const j of fios) j.fio.fecha(1012); setTimeout(() => process.exit(0), 700); });
 
 // ---------- arquivos ----------
@@ -55,7 +62,8 @@ const comprimidos = new Map();
 const servidor = http.createServer((req, res) => {
   let u;
   try { u = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
-  if (u === '/saude') { const o = req.headers.origin; res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', vary: 'origin', ...(ORIGENS.has(o) && { 'access-control-allow-origin': o }) }).end(JSON.stringify({ ok: true, pessoas: casa.gente.size })); return; }
+  if (u === '/saude') { const o = req.headers.origin; res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', vary: 'origin', ...(ORIGENS.has(o) && { 'access-control-allow-origin': o }) }).end(JSON.stringify({ ok: true, pessoas: casa.gente.size, login: login ? 'github' : undefined })); return; }
+  if (login?.atende(req, res)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   if (u.endsWith('/')) u += 'index.html';
   const arq = path.join(RAIZ, path.normalize(u));

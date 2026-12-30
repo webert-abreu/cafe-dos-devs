@@ -9,7 +9,7 @@ services:
     startCommand: node servidor.js
     healthCheckPath: /saude
     buildFilter:
-      paths: [servidor.js, package.json, render.yaml, publico/js/**]
+      paths: [servidor.js, login.js, package.json, render.yaml, publico/js/**]
     envVars:
       - key: NODE_VERSION
         value: "22"
@@ -23,3 +23,10 @@ services:
         value: https://webert-abreu.github.io
       - key: SEGREDO
         generateValue: true
+      # Login com o GitHub. A Render pergunta os dois valores na hora de publicar; eles não ficam no código.
+      - key: LOGIN
+        value: "1"
+      - key: GITHUB_ID
+        sync: false
+      - key: GITHUB_SEGREDO
+        sync: false

@@ -19,6 +19,7 @@ Só entram músicas instrumentais com licença que permita redistribuir (domíni
 | Arquivo | O que faz |
 |---|---|
 | `servidor.js` | entrega os arquivos, cuida das conexões e salva o progresso |
+| `login.js` | o login com o GitHub |
 | `publico/js/casa.js` | as regras da sala; roda no servidor e também no modo solo |
 | `publico/js/planta.js`, `caminho.js` | posição dos móveis e o caminho para andar |
 | `publico/js/cena.js`, `luz.js`, `olho.js` | mostra a imagem do cenário, soma as luzes e cuida da câmera |

@@ -69,16 +69,28 @@ Se a pasta `publico/` for aberta de uma hospedagem de arquivos comum, o jogo ent
 | `ORIGENS` | nenhuma | outros sites que podem usar este servidor, separados por vírgula |
 | `SEGREDO` | desligado | texto longo e secreto; liga a cópia assinada do progresso no navegador de cada pessoa |
 | `PROXY` | desligado | `1` quando o servidor fica atrás da Cloudflare (é o caso da Render); limita as conexões por pessoa |
+| `LOGIN` | desligado | `1` só deixa entrar quem fizer login com o GitHub; precisa de `SEGREDO` e das duas linhas abaixo |
+| `GITHUB_ID`, `GITHUB_SEGREDO` | nenhum | Client ID e Client Secret do seu aplicativo OAuth no GitHub |
 
-Não há senha: cada pessoa recebe um código, guardado no navegador, que serve para entrar em outro aparelho. O servidor guarda só um resumo embaralhado desse código. Para abrir na internet, coloque atrás de um endereço com HTTPS.
+Rodando no seu computador, sem `LOGIN`, não há senha: cada pessoa escolhe um nome e recebe um código, guardado no navegador, que serve para entrar em outro aparelho. O servidor guarda só um resumo embaralhado desse código. Para abrir na internet, coloque atrás de um endereço com HTTPS.
+
+## Login com o GitHub
+
+Na internet, a entrada é com a conta do GitHub. O jogo lê só o número e o nome de usuário, que já são públicos, e não pede nenhuma permissão. O progresso fica ligado ao número da conta, então trocar de nome de usuário não perde nada. Quem não tem conta pode jogar sozinho.
+
+1. No GitHub, abra **Settings → Developer settings → OAuth Apps → New OAuth App**.
+2. Em **Homepage URL**, ponha o endereço da página do jogo. Em **Authorization callback URL**, o endereço do servidor seguido de `/entrar/volta`, como `https://seu-servidor.onrender.com/entrar/volta`.
+3. Copie o **Client ID** e gere um **Client Secret**. Eles vão nas variáveis `GITHUB_ID` e `GITHUB_SEGREDO` do servidor, nunca no código.
+
+Para mexer no login sem internet, há um GitHub de mentira em `ferramentas/github-falso.js`. O servidor passa a usá-lo com `GITHUB_SITE` e `GITHUB_API`.
 
 ## Colocar na internet
 
 [![Publicar na Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/webert-abreu/cafe-dos-devs)
 
-O arquivo `render.yaml` já traz tudo para o plano gratuito da Render. Depois de publicar, escreva o endereço em `publico/js/endereco.js` e a página do GitHub Pages passa a conversar com ele. Se a sua página fica em outro lugar, troque `ORIGENS`.
+O arquivo `render.yaml` já traz tudo para o plano gratuito da Render, que pergunta as duas chaves do GitHub na hora de publicar. Depois, escreva o endereço em `publico/js/endereco.js` e a página do GitHub Pages passa a conversar com ele. Se a sua página fica em outro lugar, troque `ORIGENS`.
 
-O plano gratuito dorme depois de 15 minutos sem ninguém, leva cerca de um minuto para acordar e apaga os arquivos quando dorme. Por isso, com `SEGREDO` ligado, o navegador de cada pessoa guarda uma cópia assinada do próprio progresso e devolve na volta. O mural e o placar recomeçam vazios, e o código para entrar em outro aparelho só vale enquanto o servidor lembrar da pessoa. Com um disco de verdade nada disso acontece.
+O plano gratuito dorme depois de 15 minutos sem ninguém, leva cerca de um minuto para acordar e apaga os arquivos quando dorme. Por isso, com `SEGREDO` ligado, o navegador de cada pessoa guarda uma cópia assinada do próprio progresso e devolve na volta. O mural e o placar recomeçam vazios, e em outro aparelho o progresso só aparece enquanto o servidor lembrar da pessoa. Com um disco de verdade nada disso acontece.
 
 ## Como o visual funciona
 
