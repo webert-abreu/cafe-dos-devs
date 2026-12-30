@@ -10,7 +10,7 @@ export async function monta(avisa) {
   const J = P.JANELA2, V = P.POCO, fundo = lugar(0, 0, z0), lado = lugar(x0, 0, 0, PI / 2);
   // ---------- piso com o vão da escada, paredes e a rua lá embaixo ----------
   for (const [a, b, c, d] of [[x0, V.x0, z0, z1], [V.x0, V.x1, V.z1, z1], [V.x1, x1, z0, z1]]) guardaPeca('piso', uvMetros(new THREE.PlaneGeometry(b - a, d - c).rotateX(-PI / 2).translate((a + b) / 2, 0, (c + d) / 2), MATS.piso.esc, 1, 1, 2, false));
-  guardaPeca('rua', uvMetros(new THREE.PlaneGeometry(110, 110).rotateX(-PI / 2), MATS.rua.esc, 1, 1, 1, false), lugar(0, RUA, 0)); caixa('teto', 0, H + .02, 0, x1 - x0 + .6, .05, z1 - z0 + .6, { b: 0 });
+  caixa('teto', 0, H + .02, 0, x1 - x0 + .6, .05, z1 - z0 + .6, { b: 0 });
   caixa('azul', 0, -2.7, z0 - E / 2, x1 - x0, H + 2.7, E, { b: 0 }); for (const [a, b, y, h] of [[z0, J.z0, 0, H], [J.z1, z1, 0, H], [J.z0, J.z1, 0, J.y0], [J.z0, J.z1, J.y1, H - J.y1]]) caixa('azul', x0 - E / 2, y, (a + b) / 2, E, h, b - a, { b: 0 });
   caixa('nogueira', 0, H, z0 - E / 2, x1 - x0 + .1, .07, E + .1, { b: .015 }); caixa('nogueira', x0 - E / 2, H, 0, E + .1, .07, z1 - z0 + E * 2, { b: .015 }); caixa('madeira', x1 + .02, 0, z0 - E / 2, .1, H, E + .06); caixa('madeira', x0 - E / 2, 0, z1 + .02, E + .06, H, .1);
   // fachada de tijolo até a rua e peitoril
@@ -41,7 +41,11 @@ export async function monta(avisa) {
   avisa('leitura');
   await moveis(1); placa('tapetemesa', 5.0, 4.0, lugar(4.3, .004, -1.1, 0, 1, -PI / 2)); placa('tapetebar', 5.0, 2.3, lugar(4.4, .004, 3.4, 0, 1, -PI / 2)); await planta(7.5, 5.5, 'pachira', 1.1); await planta(7.55, -4.3, 'potted_plant_01', 1.0); await planta(-7.55, 5.5, 'potted_plant_01', .9);
   // ---------- a rua, vista de cima ----------
-  for (const [x, z] of [[12.4, -5.2], [11, 6], [-6.6, 10.6], [3.2, 11.2], [-12.4, -11]]) { await bota('street_lamp_01', lugar(x, RUA, z, x, .95)); bola('bulbo', x, RUA + 3.32, z, .07); luz(x, RUA + 3.32, z, 15, { t: .1 }); } for (const [x, z, a] of [[9.4, -2, PI / 2], [9.4, 2, PI / 2], [0, 7.3, 0], [5, 7.3, 0]]) { await bota('planter_box_01', lugar(x, RUA, z, a, 1.2)); for (const s of [-.33, .33]) await bota('potted_plant_02', lugar(x + Math.cos(a) * s, RUA + .16, z + Math.sin(a) * s, entre(0, 6), .92), n => /leaves/.test(n)); } luz(12, 7, 12, 26, { cor: [.35, .5, 1], t: .8 });
+  for (const [x, z, a] of [[9.4, -2, PI / 2], [9.4, 2, PI / 2], [0, 7.3, 0], [5, 7.3, 0]]) { await bota('planter_box_01', lugar(x, RUA, z, a, 1.2)); for (const s of [-.33, .33]) await bota('potted_plant_02', lugar(x + Math.cos(a) * s, RUA + .16, z + Math.sin(a) * s, entre(0, 6), .92), n => /leaves/.test(n)); } luz(12, 7, 12, 26, { cor: [.35, .5, 1], t: .8 });
   for (const [x, z, i] of [[-6, -4, 1.4], [-2.2, -4, 1.4], [-6, 0, 1.3], [-3.6, 2.2, 1.3], [-1, 4.6, 1.2], [1, -.6, 1.5], [4.4, -2, 1.6], [4.6, 3.2, 1.7], [6.6, .8, 1.2], [2, -4.8, 1.1], [-6.2, 3, 1.3]]) luz(x, 3.4, z, i * 1.75, { cor: [1, .72, .47], t: .55 });
+  await (await import('./bairro.js')).monta(RUA, avisa);
+  // as vitrines do café, no térreo
+  const frente = lugar(0, RUA, z1 + E), direita = lugar(x1 + E, RUA, 0, PI / 2), vitrine = (em, x, w, k) => { placa('vitrine' + k, w, 2.3, em.clone().multiply(lugar(x, 1.95, .03))); for (const s of [-1, 0, 1]) caixa('madeira', x + s * w / 2, .62, .06, .12, 2.6, .12, { em, b: .01 }); for (const h of [.62, 2.55, 3.1]) caixa('madeira', x, h, .06, w + .12, .12, .12, { em, b: .01 }); caixa('pedra2', x, .5, .1, w + .3, .12, .24, { em, b: .02 }); caixa('verde', x, 3.22, .5, w + .3, .05, 1, { em, rx: .5, b: 0 }); const p = new THREE.Vector3(x, 2.5, 1.5).applyMatrix4(em); luz(p.x, p.y, p.z, 5, { t: .3 }); };
+  for (const [x, w, k] of [[-5.4, 3, 1], [-1.9, 2.6, 5], [5.2, 3.6, 1]]) vitrine(frente, x, w, k); for (const [x, w, k] of [[-3.4, 3, 5], [.6, 3, 1], [4, 2.2, 5]]) vitrine(direita, x, w, k); caixa('nogueira', 1.4, 0, .06, 1.7, 2.7, .12, { em: frente, b: .01 }); for (const s of [-1, 1]) placa('vitrine5', .56, 1.7, frente.clone().multiply(lugar(1.4 + s * .38, 1.55, .13))); placa('letras', 4.2, .82, frente.clone().multiply(lugar(1.4, 3.72, .06)));
   avisa('rua');
 }

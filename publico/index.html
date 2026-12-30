@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Café dos Devs</title>
 <meta name="description" content="Uma cafeteria virtual para estudar programação e inteligência artificial junto com outras pessoas.">
-<meta name="theme-color" content="#0b4a37">
+<meta name="theme-color" content="#1c100a">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="preload" href="cenario/luz0.webp" as="fetch" crossorigin>
 <link rel="preload" href="fontes/figtree.woff2" as="font" type="font/woff2" crossorigin>
@@ -43,7 +43,7 @@ addEventListener('error', () => { const s = sessionStorage, k = 'cafe:recarga'; 
   <nav id="topo" aria-label="Opções"><span id="gente"></span><button id="btmusica"></button><button id="btajuda" aria-label="Ajuda"></button></nav>
   <section id="timer" hidden></section>
   <button id="surpresa" hidden></button>
-  <nav id="camera" aria-label="Câmera"><button id="btcentro" title="Voltar para você (C)" aria-label="Voltar para você" hidden></button><button id="btmais" title="Aproximar" aria-label="Aproximar"></button><button id="btmenos" title="Afastar" aria-label="Afastar"></button><button id="btandar"><span id="andar"></span></button></nav>
+  <nav id="camera" aria-label="Câmera"><button id="btcentro" title="Voltar para você (C)" aria-label="Voltar para você" hidden></button><button id="btrua" title="Ver a cidade (V)"><span>Ver a cidade</span></button><button id="btmais" title="Aproximar" aria-label="Aproximar"></button><button id="btmenos" title="Afastar" aria-label="Afastar"></button><button id="btandar"><span id="andar"></span></button></nav>
   <section id="quiz" aria-live="polite" hidden></section>
   <section id="conversa"><div id="linhas" role="log" aria-label="Conversa"></div><form id="falar"><input id="fala" maxlength="200" placeholder="Enter para conversar" aria-label="Mensagem" autocomplete="off"><button aria-label="Enviar"></button></form></section>
   <section id="acoes"></section>
@@ -53,7 +53,7 @@ addEventListener('error', () => { const s = sessionStorage, k = 'cafe:recarga'; 
 <main id="foco" hidden></main>
 <div id="avisos" aria-live="polite"></div>
 <div id="rede" role="status" hidden></div>
-<div id="carga"><p>Passando o café…</p><span class="barra"><i></i></span></div>
+<div id="carga"><p role="status">Passando o café…</p><span class="barra"><i></i></span><button type="button" class="link" id="semesperar" hidden>Entrar sozinho agora</button></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

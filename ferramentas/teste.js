@@ -16,6 +16,7 @@ import { ALBUM } from '../publico/js/album.js';
 import { CONQUISTAS, LOJA, embalo, embaloEntre, missoesDe, nivel, pe, numeroDoDia, sorteiaPremio } from '../publico/js/regras.js';
 import { FAIXAS } from '../publico/js/faixas.js';
 import { segundaDe } from '../publico/js/casa.js';
+import { criaRotas } from '../publico/js/rotas.js';
 
 const porta = () => new Promise(r => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 const PORTA = await porta(), pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'cafe-')), ARQ = path.join(pasta, 'cafe.json');
@@ -96,5 +97,9 @@ await testa('perguntas, desafios, níveis e missões estão bem montados', () =>
   await testa('login ligado e sem as chaves do GitHub não deixa ninguém passar', async () => { s.kill(); await new Promise(r => s.once('exit', r)); s = await liga({ GITHUB_ID: '', GITHUB_SEGREDO: '' }); assert.equal((await ida()).status, 503); const c = await chega({}, 'erro'); assert.ok(c.m.login); c.fecha(); });
   s.kill(); await new Promise(r => s.once('exit', r)); G.srv.close(); G.srv.closeAllConnections?.();
 }
+await testa('os carros dão a volta sem bater, sem travar e respeitando o sinal', () => {
+  let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647, frota = [['taxi', 4.75, 1], ['taxi', 4.75, 1], ['sedan', 4.75, 1], ['suv', 4.7, 1], ['taxi', 4.75], ['sedan', 4.75], ['suv', 4.7], ['hatch', 4.05], ['furgao', 6.2], ['onibus', 10.4]].map(([tipo, L, fixo]) => ({ tipo, L, fixo }));
+  for (let k = 0; k < 4; k++) { const q = criaRotas(frota, r), parado = frota.map(() => 0); for (let i = 0; i < 30 * 240; i++) { q.anda(1 / 30); if (i < 90) continue; q.carros.forEach((a, j) => { parado[j] = a.c && a.v < .05 ? parado[j] + 1 / 30 : 0; assert.ok(parado[j] < 45, a.tipo + ' travado'); }); if (i % 6) continue; for (let a = 0; a < frota.length; a++) for (let b = 0; b < a; b++) { const A = q.carros[a], B = q.carros[b]; if (A.c && B.c) for (const u of A.bolas) for (const v of B.bolas) assert.ok(Math.hypot(u[0] - v[0], u[1] - v[1]) > 1.75, A.tipo + ' bateu em ' + B.tipo); } } }
+});
 srv.kill(); fs.rmSync(pasta, { recursive: true, force: true });
 console.log(`\n${certos} certos, ${erros} com problema`); process.exit(erros ? 1 : 0);

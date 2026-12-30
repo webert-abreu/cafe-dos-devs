@@ -24,6 +24,7 @@ Só entram músicas instrumentais com licença que permita redistribuir (domíni
 | `publico/js/planta.js`, `caminho.js` | posição dos móveis e o caminho para andar |
 | `publico/js/cena.js`, `luz.js`, `olho.js` | mostra a imagem do cenário, soma as luzes e cuida da câmera |
 | `publico/js/pessoas.js`, `objetos.js` | os personagens, os movimentos, o notebook, o livro e as xícaras |
+| `publico/js/bairro.js`, `rotas.js`, `transito.js`, `carros.js` | a rua: medidas do quarteirão, caminho dos carros e semáforos, desenho dos carros |
 | `cenario/` | a oficina que monta e renderiza a cafeteria; o jogo não precisa dela para rodar |
 | `publico/js/interface.js`, `main.js` | painéis, controles e o laço do jogo |
 
@@ -48,7 +49,7 @@ Os móveis estão desenhados na imagem. Se mudar a posição de algo em `publico
 1. `node cenario/baixar.js` baixa os móveis do Poly Haven (só na primeira vez).
 2. `node cenario/oficina.js` e abra http://localhost:51981/?andar=0&exporta. Espere aparecer "exportado". Sem o `&exporta`, a página mostra uma prévia em 3D.
 3. `node cenario/tracar.js --andar 0 --escala .3 --amostras 6 --nome teste` faz um teste rápido em `cenario/saida/`.
-4. `node cenario/tracar.js --andar 0 --amostras 22 --sondas 1` faz a imagem final. Leva cerca de meia hora.
+4. `node cenario/tracar.js --andar 0 --amostras 22 --sondas 1` faz a imagem final. Leva cerca de meia hora. Depois, `node cenario/tracar.js --andar 0 --amostras 18 --quadro bairro` faz o bairro em volta.
 5. Abra http://localhost:51981/cenario/empacotar.html?nome=andar0 e espere aparecer "fim".
 6. `node cenario/empacotar.js andar0` grava tudo em `publico/cenario/` (a biblioteca vai para `publico/cenario/cima/`).
 

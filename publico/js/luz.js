@@ -5,7 +5,7 @@ export const EXPO = { value: 1.55 }, HORA = { value: new THREE.Vector3(1, .05, 1
 // mesma "película" para o fundo e para as pessoas, senão elas parecem coladas por cima
 export const FILME = /* glsl */`uniform float expo;
 vec3 filme(vec3 c) { c *= expo; c = clamp((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14), 0., 1.); return pow(c, vec3(1. / 2.2)); }`;
-const ILUMINA = /* glsl */`uniform vec4 L[3]; uniform float brilho;
+export const ILUMINA = /* glsl */`uniform vec4 L[3]; uniform float brilho;
 float canal(vec4 c, vec3 n) { float r = max(c.x, 1e-4), l = length(c.yzw) * .5, a = min(l / r, .92), q = .5 + .5 * dot(n, c.yzw) / max(l * 2., 1e-5), p = 1. + 2. * a, k = (1. - a) / (1. + a); return r * (k + (1. - k) * (p + 1.) * pow(max(q, 0.), p)); }
 vec3 ilumina(vec3 cor, vec3 n, vec3 v) { vec3 E = vec3(canal(L[0], n), canal(L[1], n), canal(L[2], n)), D = L[0].yzw * .3 + L[1].yzw * .59 + L[2].yzw * .11, d = normalize(D + vec3(0., 1e-4, 0.)), h = normalize(d + v), m = vec3(L[0].x, L[1].x, L[2].x);
   float nv = max(dot(n, v), 0.), b = pow(1. - nv, 4.); vec3 s = m * (pow(max(dot(n, h), 0.), 34.) * 1.6 * brilho + b * .35 * brilho); return cor * E + s; }`;

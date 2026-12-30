@@ -31,7 +31,7 @@ Modelos e movimentos da [Microsoft Rocketbox Avatar Library](https://github.com/
 
 ## Móveis, objetos e texturas
 
-[Poly Haven](https://polyhaven.com), licença [CC0](https://polyhaven.com/license). A lista completa está em `cenario/baixar.js`. Eles aparecem na imagem do cenário e nos enfeites da lojinha.
+[Poly Haven](https://polyhaven.com), licença [CC0](https://polyhaven.com/license). A lista completa está em `cenario/baixar.js`. Eles aparecem na imagem do cenário, nos enfeites da lojinha e na madeira dos painéis (`publico/madeira.webp`, feita de Smoked Walnut Veneer).
 
 ## Ícones e o resto do cenário
 

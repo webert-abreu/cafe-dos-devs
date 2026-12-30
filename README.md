@@ -97,7 +97,7 @@ O plano gratuito dorme depois de 15 minutos sem ninguém, leva cerca de um minut
 
 ## Como o visual funciona
 
-Cada andar é uma imagem calculada com luz realista por um traçador de raios escrito para este projeto, guardada em três camadas (lâmpadas, dia e lareira) que se misturam conforme a hora. Junto vai a distância de cada ponto, então as pessoas passam por trás dos móveis de verdade. Só os personagens são 3D ao vivo, por isso o jogo roda em computador simples.
+Cada andar é uma imagem calculada com luz realista por um traçador de raios escrito para este projeto, guardada em três camadas (lâmpadas, dia e lareira) que se misturam conforme a hora. Junto vai a distância de cada ponto, então as pessoas passam por trás dos móveis de verdade. O café fica numa esquina de Nova York: o bairro em volta é uma segunda imagem, mais larga, vista do mesmo ponto. Só os personagens e os carros que passam são 3D ao vivo, por isso o jogo roda em computador simples.
 
 ## Contribuir
 

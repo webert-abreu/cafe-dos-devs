@@ -107,7 +107,6 @@ export async function monta(avisa = () => {}, an = 0) {
   pecas.clear(); luzes.length = janelas.length = 0; if (an) { await (await import('./andar2.js')).monta(avisa); return pecas; }
   // ---------- casca ----------
   { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-PI / 2); guardaPeca('piso', uvMetros(g, MATS.piso.esc, 1, 1, 2, false)); }
-  { const g = new THREE.PlaneGeometry(90, 90).rotateX(-PI / 2); guardaPeca('rua', uvMetros(g, MATS.rua.esc, 1, 1, 1, false), lugar(0, -.16, 0)); }
   caixa('teto', 0, H + .02, 0, x1 - x0 + .6, .05, z1 - z0 + .6, { b: 0 });
   const E = .32, bx0 = -4.15, bx1 = 3.5; // trecho de tijolo do bar
   caixa('verde', (x0 + bx0) / 2, 0, z0 - E / 2, bx0 - x0, H, E, { b: 0 }); caixa('tijolo', (bx0 + bx1) / 2, 0, z0 - E / 2, bx1 - bx0, H, E, { b: 0, fixo: 1 }); caixa('verde', (bx1 + 5.75) / 2, 0, z0 - E / 2, 5.75 - bx1, H, E, { b: 0 });
@@ -186,8 +185,9 @@ export async function monta(avisa = () => {}, an = 0) {
   await planta(9.75, -.3, 'potted_plant_01', 1.0); await planta(9.75, 7, 'pachira', 1.15); await planta(-2, 7.05, 'potted_plant_01', .85); { const m = lugar(2.75, 0, 6.95, .55, .95); await bota('standing_chalkboard_01', m); placa('cavalete', .72, 1.05, m.clone().multiply(lugar(.0135, .881, .185, 0, 1, -.2095))); }
   avisa('salão');
   // ---------- calçada ----------
-  { const y = -.16; for (const [x, z, a] of [[12, -6.6, 0], [-7.2, 9.4, .8]]) { await bota('street_lamp_01', lugar(x, y, z, a, .95)); bola('bulbo', x, y + 3.32, z, .07); luz(x, y + 3.32, z, 9, { t: .1 }); } for (const [x, z, a] of [[11.05, -3.4, PI / 2], [11.05, .6, PI / 2], [5.4, 8.35, 0], [-3.2, 8.35, 0]]) { await bota('planter_box_01', lugar(x, y, z, a, 1.2)); for (const s of [-.33, .33]) await bota('potted_plant_02', lugar(x + Math.cos(a) * s, y + .16, z + Math.sin(a) * s, r() * 6, .92), n => /leaves/.test(n)); }
+  { const y = -.16; for (const [x, z, a] of [[11.05, -3.4, PI / 2], [11.05, .6, PI / 2], [5.4, 8.35, 0], [-3.2, 8.35, 0]]) { await bota('planter_box_01', lugar(x, y, z, a, 1.2)); for (const s of [-.33, .33]) await bota('potted_plant_02', lugar(x + Math.cos(a) * s, y + .16, z + Math.sin(a) * s, r() * 6, .92), n => /leaves/.test(n)); }
     for (const [x, z] of [[12, 3.6], [8.7, 9.3]]) { await bota('wine_barrel_01', lugar(x, y, z, r() * 6)); await bota('Lantern_01', lugar(x, y + .87, z, 1, 1.35)); luz(x, y + 1.02, z, .8, { t: .04 }); bola('vela', x, y + .99, z, .02); for (const s of [-1, 1]) await bota('bar_chair_round_01', lugar(x + s * .72, y, z + s * .3, r() * 6)); } await bota('painted_wooden_bench', lugar(-.95, y, 8.35, 0)); luz(2.35, .85, z1 + .35, .7, { t: .05 }); luz(12, 7, 12, 26, { cor: [.35, .5, 1], t: .8 }); }
+  await (await import('./bairro.js')).monta(-.16, avisa);
   // luz de preenchimento: larga e fraca, como o rebatedor de um set de filmagem
   for (const [x, z, i] of [[-7.2, -5.6, 1.5], [-5.4, -1.2, 1.3], [-4.6, 4.2, 1.2], [-1.2, 1.6, 1.8], [1.6, 5.4, 1.3], [3, .8, 1.5], [6.4, 4.6, 1.8], [7.2, -.6, 1.6], [4.6, -5.2, 1.5], [0, -6.3, .9]]) luz(x, 3.7, z, i, { cor: [1, .72, .47], t: .55 });
   avisa('calçada');

@@ -1,10 +1,13 @@
-// A cena: a cafeteria é uma imagem calculada com luz de verdade (pasta cenario/), em três camadas de luz que se somam
-// conforme a hora, mais a distância de cada ponto. Assim só as pessoas são 3D ao vivo, e o jogo fica leve.
+// A cena: a cafeteria e o bairro são duas imagens (o café nítido no meio, o bairro mais largo em volta), calculadas com luz de verdade
+// (pasta cenario/), em três camadas de luz que se somam
+// conforme a hora, mais a distância de cada ponto. Assim só as pessoas e os carros são 3D ao vivo, e o jogo fica leve.
 import * as THREE from 'three';
 import { ASSENTOS, ESCADA, LAREIRA, RELOGIO, RODA, SALA, TAPETES, ZONAS } from './planta.js';
-import { ACIMA, ALTURA, DIREITA, LARGURA, OLHO, POSICAO, TRAS } from './olho.js';
+import { ACIMA, ALTURA, ALTURA_B, DIREITA, LARGO, LARGURA, LARGURA_B, OLHO, POSICAO, TRAS } from './olho.js';
 import { COR_DIA, EXPO, FILME, HORA, luzEm, material, mistura, novaLuz, poeSondas, usaSondas } from './luz.js';
 import { vapor } from './objetos.js';
+import { BUEIROS, CALCADA_Y, DESCE } from './bairro.js';
+import { criaTransito } from './transito.js';
 
 const PI = Math.PI, LETRA = 'Lexend, "Segoe UI", system-ui, sans-serif', MAO = '"Segoe Print", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive', V = new THREE.Vector3();
 const letreiro = (w, h, desenha) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return { tex, pinta: (...a) => { g.clearRect(0, 0, w, h); g.save(); desenha(g, w, h, ...a); g.restore(); tex.needsUpdate = true; } }; };
@@ -15,9 +18,9 @@ function quebra(g, t, w, max) { const l = []; let a = ''; for (let p of t.split(
 async function baixa(avanca, an = 0) {
   const dir = an ? 'cenario/cima/' : 'cenario/', info = await (await fetch(dir + 'cenario.json')).json(), total = info.bytes; let feito = 0;
   const pega = async n => { const r = await fetch(dir + n); if (!r.ok) throw new Error(n); if (!r.body) return r.arrayBuffer(); const l = r.body.getReader(), p = []; for (;;) { const { done, value } = await l.read(); if (done) break; p.push(value); feito += value.length; avanca(Math.min(1, feito / total)); } return new Blob(p).arrayBuffer(); };
-  const luz = async i => { const t = new THREE.Texture(await createImageBitmap(new Blob([await pega(`luz${i}.webp`)], { type: 'image/webp' }), { colorSpaceConversion: 'none' })); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t; };
-  const prof = async () => { const b = new Uint8Array(await new Response(new Blob([await pega('distancia.bin')]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), n = LARGURA * ALTURA, a = new Uint16Array(n), W = LARGURA; for (let i = 0; i < n; i++) { const z = b[i] | b[n + i] << 8, d = z >> 1 ^ -(z & 1), x = i % W, e = x ? a[i - 1] : 0, c = i >= W ? a[i - W] : 0; a[i] = d + e + c - (x && i >= W ? a[i - W - 1] : 0); } const t = new THREE.DataTexture(a, W, ALTURA, THREE.RedIntegerFormat, THREE.UnsignedShortType); t.internalFormat = 'R16UI'; t.unpackAlignment = 2; t.needsUpdate = true; return t; };
-  const [c0, c1, c2, p, s] = await Promise.all([luz(0), luz(1), luz(2), prof(), pega('sondas.bin')]); poeSondas(an, info.sondas, new Float32Array(s)); return { c: [c0, c1, c2], p, info };
+  const luz = async n => { const t = new THREE.Texture(await createImageBitmap(new Blob([await pega(n + '.webp')], { type: 'image/webp' }), { colorSpaceConversion: 'none' })); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t; };
+  const prof = async (f, W, H) => { const b = new Uint8Array(await new Response(new Blob([await pega(f)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), n = W * H, a = new Uint16Array(n); for (let i = 0; i < n; i++) { const z = b[i] | b[n + i] << 8, d = z >> 1 ^ -(z & 1), x = i % W, e = x ? a[i - 1] : 0, c = i >= W ? a[i - W] : 0; a[i] = d + e + c - (x && i >= W ? a[i - W - 1] : 0); } const t = new THREE.DataTexture(a, W, H, THREE.RedIntegerFormat, THREE.UnsignedShortType); t.internalFormat = 'R16UI'; t.unpackAlignment = 2; t.needsUpdate = true; return t; };
+  const [c0, c1, c2, p, b0, b1, bp, s] = await Promise.all([luz('luz0'), luz('luz1'), luz('luz2'), prof('distancia.bin', LARGURA, ALTURA), luz('luz0-b'), luz('luz1-b'), prof('distancia-b.bin', LARGURA_B, ALTURA_B), pega('sondas.bin')]); poeSondas(an, info.sondas, new Float32Array(s)); return { c: [c0, c1, c2], p, b: [b0, b1], bp, info };
 }
 
 export async function criaCena(canvas, avanca = () => {}) {
@@ -25,14 +28,17 @@ export async function criaCena(canvas, avanca = () => {}) {
   let arq = await baixa(avanca), andar = 0; usaSondas(0); const andares = [arq], pedidos = [], grupos = [new THREE.Group(), new THREE.Group()], cena = new THREE.Scene(); grupos[1].visible = false; cena.add(...grupos); const camera = new THREE.PerspectiveCamera(); camera.matrixAutoUpdate = false; camera.matrix.makeBasis(new THREE.Vector3(...DIREITA), new THREE.Vector3(...ACIMA), new THREE.Vector3(...TRAS)).setPosition(...POSICAO); camera.matrixWorld.copy(camera.matrix); camera.matrixWorldInverse.copy(camera.matrix).invert();
 
   // ---------- fundo ----------
-  const U = { c0: { value: arq.c[0] }, c1: { value: arq.c[1] }, c2: { value: arq.c[2] }, prof: { value: arq.p }, peso: { value: new THREE.Vector3(1, 0, 1) }, dia: COR_DIA, expo: EXPO, corte: { value: new THREE.Vector4() }, z: { value: new THREE.Vector4() }, borra: { value: 0 } };
+  const larg = OLHO.dir - OLHO.esq, alt = OLHO.cima - OLHO.baixo, largB = LARGO.dir - LARGO.esq, altB = LARGO.cima - LARGO.baixo, noite = { value: 1 }, transito = criaTransito(cena, noite);
+  const U = { c0: { value: arq.c[0] }, c1: { value: arq.c[1] }, c2: { value: arq.c[2] }, prof: { value: arq.p }, b0: { value: arq.b[0] }, b1: { value: arq.b[1] }, profB: { value: arq.bp }, zB: { value: new THREE.Vector2() }, peso: { value: new THREE.Vector3(1, 0, 1) }, dia: COR_DIA, expo: EXPO, corte: { value: new THREE.Vector4() }, z: { value: new THREE.Vector4() }, borra: { value: 0 } };
   const fundo = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, depthFunc: THREE.AlwaysDepth, vertexShader: 'uniform vec4 corte; out vec2 u; out vec2 q; void main(){ q=position.xy; u=corte.xy+(position.xy*.5+.5)*corte.zw; gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader: /* glsl */`precision highp usampler2D; uniform sampler2D c0, c1, c2; uniform usampler2D prof; uniform vec3 peso, dia; uniform vec4 z; uniform float borra; in vec2 u, q; layout(location = 0) out vec4 cor;
+    fragmentShader: /* glsl */`precision highp usampler2D; uniform sampler2D c0, c1, c2, b0, b1; uniform usampler2D prof, profB; uniform vec3 peso, dia; uniform vec4 z; uniform vec2 zB; uniform float borra; in vec2 u, q; layout(location = 0) out vec4 cor;
 ${FILME}
 vec3 soma(vec2 p, float m) { vec3 a = textureLod(c0, p, m).rgb, b = textureLod(c1, p, m).rgb, c = textureLod(c2, p, m).rgb; return (a * a * peso.x + b * b * peso.y * dia + c * c * peso.z) * 4.; }
 vec3 nitida(vec2 p) { vec3 a = texture(c0, p, -.6).rgb, b = texture(c1, p, -.6).rgb, c = texture(c2, p, -.6).rgb; return (a * a * peso.x + b * b * peso.y * dia + c * c * peso.z) * 4.; }
-void main() { vec3 c; if (borra > 0.) { c = vec3(0.); for (int i = 0; i < 32; i++) { float a = float(i) * 2.4, k = sqrt((float(i) + .5) / 32.) * .012 * borra; c += soma(u + vec2(cos(a), sin(a) * 1.5) * k, 4.4); } c /= 32.; c *= .62; } else c = nitida(u);
-  c *= 1. - .3 * smoothstep(.7, 1.7, length(q)); cor = vec4(filme(c), 1.); uint p = texelFetch(prof, ivec2(clamp(u, 0., .99999) * vec2(${LARGURA}., ${ALTURA}.)), 0).r; gl_FragDepth = p == 0u ? .999999 : clamp(.5 + .5 * (z.x + z.y * (z.z + float(p) * z.w)), 0., 1.); }` })); fundo.frustumCulled = false; fundo.renderOrder = -10; cena.add(fundo);
+vec3 bairro(vec2 p) { vec3 a = texture(b0, p, -.6).rgb, b = texture(b1, p, -.6).rgb; return (a * a * peso.x + b * b * peso.y * dia) * 4.; }
+const vec2 M = vec2(${larg.toFixed(4)}, ${alt.toFixed(4)});
+void main() { vec2 w = vec2(${((OLHO.esq - LARGO.esq) / largB).toFixed(6)}, ${((LARGO.cima - OLHO.cima) / altB).toFixed(6)}) + u * vec2(${(larg / largB).toFixed(6)}, ${(alt / altB).toFixed(6)}), m = min(u, 1. - u) * M; float dentro = min(m.x, m.y); vec3 c; if (borra > 0.) { c = vec3(0.); for (int i = 0; i < 32; i++) { float a = float(i) * 2.4, k = sqrt((float(i) + .5) / 32.) * .012 * borra; c += soma(u + vec2(cos(a), sin(a) * 1.5) * k, 4.4); } c /= 32.; c *= .62; } else c = mix(bairro(w), nitida(u), smoothstep(.05, 1.3, dentro));
+  c *= 1. - .3 * smoothstep(.7, 1.7, length(q)); cor = vec4(filme(c), 1.); bool d = dentro > .05; uint p = d ? texelFetch(prof, ivec2(u * vec2(${LARGURA}., ${ALTURA}.)), 0).r : texelFetch(profB, ivec2(clamp(w, 0., .99999) * vec2(${LARGURA_B}., ${ALTURA_B}.)), 0).r; vec2 k = d ? z.zw : zB; gl_FragDepth = p == 0u ? .999999 : clamp(.5 + .5 * (z.x + z.y * (k.x + float(p) * k.y)), 0., 1.); }` })); fundo.frustumCulled = false; fundo.renderOrder = -10; cena.add(fundo);
 
   // ---------- mural e placar, sempre em dia ----------
   const quadros = [], quadro = (w, h, x, y, z, d, brilho = .1) => { const L = novaLuz(), m = material({ mapa: d.tex, brilho, L, lados: THREE.FrontSide }); m.transparent = true; m.depthWrite = false; const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.renderOrder = 1; grupos[0].add(o); quadros.push(() => luzEm(x, y, z + .45, L.value, 1.15)); };
@@ -56,36 +62,38 @@ void main() { vec3 c; if (borra > 0.) { c = vec3(0.); for (int i = 0; i < 32; i+
 
   // ---------- vapor e papel picado ----------
   const figuras = {}, figura = (n, f, o = {}) => { const c = document.createElement('canvas'); c.width = c.height = 64; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; figuras[n] = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, ...o }); };
-  figura('vapor', g => { const d = g.createRadialGradient(32, 32, 2, 32, 32, 30); d.addColorStop(0, 'rgba(255,240,220,.3)'); d.addColorStop(1, 'rgba(255,240,220,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); }); ['#ffd23f', '#ffffff', '#e8472b', '#2fae7c'].forEach((c, i) => figura('f' + i, g => { g.fillStyle = c; g.translate(32, 32); g.rotate(i * 1.3 + .4); g.fillRect(-12, -20, 24, 40); }));
+  figura('vapor', g => { const d = g.createRadialGradient(32, 32, 2, 32, 32, 30); d.addColorStop(0, 'rgba(255,240,220,.3)'); d.addColorStop(1, 'rgba(255,240,220,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); }); figura('fumaca', g => { const d = g.createRadialGradient(32, 32, 2, 32, 32, 31); d.addColorStop(0, 'rgba(205,210,222,.13)'); d.addColorStop(1, 'rgba(205,210,222,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); }); ['#ffd23f', '#ffffff', '#e8472b', '#2fae7c'].forEach((c, i) => figura('f' + i, g => { g.fillStyle = c; g.translate(32, 32); g.rotate(i * 1.3 + .4); g.fillRect(-12, -20, 24, 40); }));
   const soltas = []; let vez = 0; const solta = (tipo, x, y, z, o = {}) => { let p = soltas.length < 120 ? null : soltas[vez++ % 120]; if (!p) { p = new THREE.Sprite(figuras[tipo]); p.renderOrder = 3; cena.add(p); soltas.push(p); } p.material = figuras[tipo]; p.visible = true; p.position.set(x, y, z); p.o = { vx: 0, vy: .4, vz: 0, g: 0, vida: 1.4, t: 0, s: .22, cresce: 0, ...o }; };
   vapor.solta = (x, y, z) => solta('vapor', x, y, z, { vx: Math.random() * .04 - .02, vy: .16, vida: 1.9, s: .07, cresce: 1.6 });
   const festa = (x, y, z, n = 26) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, k = .3 + Math.random() * .9; solta('f' + i % 4, x, y, z, { vx: Math.cos(a) * k, vz: Math.sin(a) * k, vy: 1.6 + Math.random() * 1.5, g: -3.4, vida: 1.5 + Math.random() * .7, s: .045 + Math.random() * .035 }); } };
 
   // ---------- hora do dia: quanto vale cada camada de luz ----------
   let escuro = 1, fogo = 1; const HORAS = [[0, 1, '#8fa6d8'], [5, 1, '#9db0dc'], [6.5, .55, '#ffc48f'], [8.5, .06, '#fff3e2'], [15.5, 0, '#fffaf2'], [17.6, .42, '#ffb877'], [18.8, .85, '#c79ad0'], [20, 1, '#8fa6d8'], [24, 1, '#8fa6d8']], C1 = new THREE.Color();
-  function hora(h) { parede.pinta(); let i = 1; while (HORAS[i][0] < h) i++; const [a, ea, ca] = HORAS[i - 1], [z, ez, cz] = HORAS[i], k = (h - a) / (z - a); escuro = ea + (ez - ea) * k; COR_DIA.value.setStyle(ca, THREE.LinearSRGBColorSpace).lerp(C1.setStyle(cz, THREE.LinearSRGBColorSpace), k); HORA.value.set(.72 + escuro * .28, .95 - escuro * .89, .8 + escuro * .2); EXPO.value = 1.42 + escuro * .22; mistura(); if (!andar) quadros.forEach(f => f()); }
+  function hora(h) { parede.pinta(); let i = 1; while (HORAS[i][0] < h) i++; const [a, ea, ca] = HORAS[i - 1], [z, ez, cz] = HORAS[i], k = (h - a) / (z - a); escuro = ea + (ez - ea) * k; COR_DIA.value.setStyle(ca, THREE.LinearSRGBColorSpace).lerp(C1.setStyle(cz, THREE.LinearSRGBColorSpace), k); noite.value = escuro; HORA.value.set(.72 + escuro * .28, .95 - escuro * .89, .8 + escuro * .2); EXPO.value = 1.42 + escuro * .22; mistura(); if (!andar) quadros.forEach(f => f()); }
 
   // ---------- trocar de andar ----------
   const prepara = an => pedidos[an] ??= andares[an] ? Promise.resolve() : baixa(() => {}, an).then(a => { andares[an] = a; }).catch(e => { pedidos[an] = null; throw e; });
-  function mostra(an) { andar = an; arq = andares[an]; U.c0.value = arq.c[0]; U.c1.value = arq.c[1]; U.c2.value = arq.c[2]; U.prof.value = arq.p; usaSondas(an); if (!an) quadros.forEach(f => f()); grupos.forEach((g, i) => { g.visible = i === an; }); for (const p of soltas) p.visible = false; tToque = 9; recorta(); }
+  function mostra(an) { andar = an; arq = andares[an]; U.c0.value = arq.c[0]; U.c1.value = arq.c[1]; U.c2.value = arq.c[2]; U.prof.value = arq.p; U.b0.value = arq.b[0]; U.b1.value = arq.b[1]; U.profB.value = arq.bp; transito.andar(an); transito.G.visible = !arq.info.bairro.vazio; cam.quer = limita(cam.quer); cam.alto = limita(cam.alto); usaSondas(an); if (!an) quadros.forEach(f => f()); grupos.forEach((g, i) => { g.visible = i === an; }); for (const p of soltas) p.visible = false; tToque = 9; recorta(); }
 
   // ---------- câmera: um recorte da imagem que desliza. Segue a pessoa até alguém arrastar a tela ----------
-  const cam = { quer: 9, alto: 9, x: 0, y: 0, yaw: OLHO.giro, desvio: 0, solta: false, mira: null, vx: 0, vy: 0, ax: 0, ay: 0 }; let L = 1, A = 1, escala = 1; const plano = (x, y, z) => { V.set(x - POSICAO[0], y - POSICAO[1], z - POSICAO[2]); const k = -OLHO.dist / (V.x * TRAS[0] + V.y * TRAS[1] + V.z * TRAS[2]); return [(V.x * DIREITA[0] + V.z * DIREITA[2]) * k, (V.x * ACIMA[0] + V.y * ACIMA[1] + V.z * ACIMA[2]) * k]; };
-  const larg = OLHO.dir - OLHO.esq, alt = OLHO.cima - OLHO.baixo, maior = () => Math.min(alt * .97, larg * .97 * A / L, 17), limita = v => Math.min(maior(), Math.max(3.2, v));
+  const cam = { quer: 9, alto: 9, x: 0, y: 0, yaw: OLHO.giro, desvio: 0, solta: false, mira: null, rua: false, lento: 0, vx: 0, vy: 0, ax: 0, ay: 0 }; let L = 1, A = 1, escala = 1; const plano = (x, y, z) => { V.set(x - POSICAO[0], y - POSICAO[1], z - POSICAO[2]); const k = -OLHO.dist / (V.x * TRAS[0] + V.y * TRAS[1] + V.z * TRAS[2]); return [(V.x * DIREITA[0] + V.z * DIREITA[2]) * k, (V.x * ACIMA[0] + V.y * ACIMA[1] + V.z * ACIMA[2]) * k]; };
+  const quadroDe = () => arq.info.bairro.vazio ? OLHO : LARGO, maior = () => { const q = quadroDe(); return Math.min((q.cima - q.baixo) * .97, (q.dir - q.esq) * .97 * A / L, 25); }, limita = v => Math.min(maior(), Math.max(3.2, v));
   function tamanho() { L = innerWidth; A = innerHeight; r.setPixelRatio(Math.min(devicePixelRatio, 1.5) * escala); r.setSize(L, A, false); cam.quer = limita(cam.quer); recorta(); }
-  function recorta() { cam.alto = Math.min(cam.alto, maior()); const h = cam.alto / 2, w = h * L / A, dx = cam.desvio / A * cam.alto, x = Math.min(OLHO.dir - w, Math.max(OLHO.esq + w, cam.x + dx)), y = Math.min(OLHO.cima - h, Math.max(OLHO.baixo + h, cam.y)), k = OLHO.perto / OLHO.dist, P = camera.projectionMatrix; P.makePerspective((x - w) * k, (x + w) * k, (y + h) * k, (y - h) * k, OLHO.perto, OLHO.longe); camera.projectionMatrixInverse.copy(P).invert(); U.corte.value.set((x - w - OLHO.esq) / larg, (OLHO.cima - y + h) / alt, 2 * w / larg, -2 * h / alt); U.z.value.set(-P.elements[10], P.elements[14], arq.info.d0, arq.info.d1); }
+  function recorta() { cam.alto = Math.min(cam.alto, maior()); const h = cam.alto / 2, w = h * L / A, dx = cam.desvio / A * cam.alto, q = quadroDe(), x = Math.min(q.dir - w, Math.max(q.esq + w, cam.x + dx)), y = Math.min(q.cima - h, Math.max(q.baixo + h, cam.y)), k = OLHO.perto / OLHO.dist, P = camera.projectionMatrix; P.makePerspective((x - w) * k, (x + w) * k, (y + h) * k, (y - h) * k, OLHO.perto, OLHO.longe); camera.projectionMatrixInverse.copy(P).invert(); U.corte.value.set((x - w - OLHO.esq) / larg, (OLHO.cima - y + h) / alt, 2 * w / larg, -2 * h / alt); U.z.value.set(-P.elements[10], P.elements[14], arq.info.d0, arq.info.d1); U.zB.value.set(arq.info.bairro.d0, arq.info.bairro.d1); }
   function segue(x, y, z, dt, duro) {
-    const antes = cam.alto; cam.alto += (cam.quer - cam.alto) * (duro ? 1 : 1 - Math.exp(-10 * dt));
-    if (cam.mira) { const k = duro ? 1 : 1 - Math.exp(-3.2 * dt), [px, py] = plano(...cam.mira); cam.x += (px - cam.x) * k; cam.y += (py - cam.alto * (L > 820 ? .1 : .16) - cam.y) * k; }
+    const antes = cam.alto, calma = cam.lento > 0; cam.lento -= dt; cam.alto += (cam.quer - cam.alto) * (duro ? 1 : 1 - Math.exp(-(calma ? 1.7 : 10) * dt));
+    if (cam.mira) { const k = duro ? 1 : 1 - Math.exp(-3.2 * dt), [px, py] = plano(...cam.mira); cam.x += (px - cam.x) * k; cam.y += (py - (cam.rua ? 0 : cam.alto * (L > 820 ? .1 : .16)) - cam.y) * k; }
     else if (cam.solta) { const f = Math.exp(-5 * dt), d = (antes - cam.alto) / 2; cam.x += cam.vx * dt + cam.ax * d * L / A; cam.y += cam.vy * dt + cam.ay * d; cam.vx *= f; cam.vy *= f; prende(); }
-    else { const k = duro ? 1 : 1 - Math.exp(-5 * dt), [px, py] = plano(x, y + 1, z); cam.x += (px - cam.x) * k; cam.y += (py - cam.y) * k; }
+    else { const k = duro ? 1 : 1 - Math.exp(-(calma ? 1.7 : 5) * dt), [px, py] = plano(x, y + 1, z); cam.x += (px - cam.x) * k; cam.y += (py - cam.y) * k; }
     recorta();
   }
   // arrastar: a imagem anda junto com o dedo, e continua um pouquinho quando ele solta
-  const prende = () => { const h = cam.alto / 2, w = h * L / A, dx = cam.desvio / A * cam.alto; cam.x = Math.min(OLHO.dir - w - dx, Math.max(OLHO.esq + w - dx, cam.x)); cam.y = Math.min(OLHO.cima - h, Math.max(OLHO.baixo + h, cam.y)); };
-  const arrasta = (dx, dy) => { cam.solta = true; cam.vx = cam.vy = 0; cam.x -= dx * cam.alto / A; cam.y += dy * cam.alto / A; prende(); }, lanca = (vx, vy) => { const m = v => Math.max(-14, Math.min(14, v * cam.alto / A)); cam.vx = -m(vx); cam.vy = m(vy); }, centra = () => { cam.solta = false; cam.mira = null; };
+  const prende = () => { const h = cam.alto / 2, w = h * L / A, dx = cam.desvio / A * cam.alto; const q = quadroDe(); cam.x = Math.min(q.dir - w - dx, Math.max(q.esq + w - dx, cam.x)); cam.y = Math.min(q.cima - h, Math.max(q.baixo + h, cam.y)); };
+  const arrasta = (dx, dy) => { cam.solta = true; cam.mira = null; cam.vx = cam.vy = 0; cam.x -= dx * cam.alto / A; cam.y += dy * cam.alto / A; prende(); }, lanca = (vx, vy) => { const m = v => Math.max(-14, Math.min(14, v * cam.alto / A)); cam.vx = -m(vx); cam.vy = m(vy); }, centra = () => { cam.solta = false; cam.mira = null; if (cam.rua) { cam.rua = false; cam.quer = limita(8.6); cam.lento = 1.2; } };
   // olha para um ponto da casa, sem ninguém andar (usado no tour)
-  const mira = (p, alto) => { cam.mira = p; cam.vx = cam.vy = 0; cam.quer = limita(alto); };
+  const mira = (p, alto) => { cam.rua = false; cam.mira = p; cam.vx = cam.vy = 0; cam.quer = limita(alto); };
+  // a vista da rua: o café inteiro, os prédios e os carros. Na chegada a câmera começa daqui e desce até a pessoa
+  const VISTA = [-3.4, 2.6, -3.4], rua = () => { cam.mira = VISTA; cam.rua = true; cam.vx = cam.vy = 0; cam.lento = 1.5; cam.quer = limita(25); }, chega = () => { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; cam.alto = maior(); [cam.x, cam.y] = plano(...VISTA); cam.lento = 3; recorta(); };
   // com a câmera solta, o zoom puxa para onde o mouse está
   const zoom = (k, sx, sy) => { cam.quer = limita(cam.quer * k); cam.ax = sx == null ? 0 : sx / L * 2 - 1; cam.ay = sy == null ? 0 : 1 - sy / A * 2; }; tamanho(); addEventListener('resize', tamanho);
   // baixa a resolução se o computador não estiver dando conta; se baixar não ajudar (monitor de 30 Hz, por exemplo), volta ao que era
@@ -93,7 +101,7 @@ void main() { vec3 c; if (borra > 0.) { c = vec3(0.); for (int i = 0; i < 32; i+
 
   // ---------- retrato da entrada: a pessoa de perto, com o café desfocado atrás ----------
   const palco = new THREE.Scene(), camR = new THREE.PerspectiveCamera(24, 1, .1, 20); let modelo = null; const luzR = () => { const k = [.5, .42, .76], q = [-.8, .25, -.3]; return [[1.02, .8], [.76, .52], [.55, .3]].map(([a, b], i) => new THREE.Vector4(a * .62, ...k.map((v, e) => v * b * .95 + q[e] * [.42, .24, .1][i]))); };
-  function retrato(p) { if (modelo && modelo !== p) { modelo.raiz.removeFromParent(); modelo.luzFixa = false; } modelo = p; U.borra.value = p ? 1 : 0; chamas.forEach(m => { m.visible = !p; }); if (p) { palco.add(p.raiz); p.raiz.position.set(0, 0, 0); p.sombra.visible = false; p.luzFixa = true; luzR().forEach((v, i) => p.L.value[i].copy(v)); cam.quer = cam.alto = Math.min(maior(), 6.4); [cam.x, cam.y] = plano(-6.6, 1.4, -4.4); recorta(); } }
+  function retrato(p) { if (modelo && modelo !== p) { modelo.raiz.removeFromParent(); modelo.luzFixa = false; } modelo = p; U.borra.value = p ? 1 : 0; chamas.forEach(m => { m.visible = !p; }); transito.G.visible = !p && !arq.info.bairro.vazio; if (p) { palco.add(p.raiz); p.raiz.position.set(0, 0, 0); p.sombra.visible = false; p.luzFixa = true; luzR().forEach((v, i) => p.L.value[i].copy(v)); cam.quer = cam.alto = Math.min(maior(), 6.4); [cam.x, cam.y] = plano(-6.6, 1.4, -4.4); recorta(); } }
   function desenha() { r.clear(); r.render(cena, camera); if (modelo) { const largo = L > 820; camR.aspect = L / A; camR.position.set(0, 1.42, largo ? 4.3 : 5.9); camR.lookAt(0, largo ? 1.02 : 1.08, 0); camR.setViewOffset(L, A, largo ? L * .16 : 0, largo ? 0 : A * .165, L, A); r.clearDepth(); r.render(palco, camR); } }
 
   // ---------- clique ----------
@@ -103,14 +111,16 @@ void main() { vec3 c; if (borra > 0.) { c = vec3(0.); for (int i = 0; i < 32; i+
     const t = -o.y / raio.ray.direction.y; if (t > 0 && t < d) m = { chao: [o.x + raio.ray.direction.x * t, o.z + raio.ray.direction.z * t] }; return m; }
   const naTela = (x, y, z) => { V.set(x, y, z).project(camera); return [(V.x + 1) / 2 * L, (1 - V.y) / 2 * A, V.z < 1]; };
 
-  let tv = 0, brilho = [0, 0, 0, 0], erro = -1;
+  let tv = 0, tb = 0, brilho = [0, 0, 0, 0], erro = -1;
   function atualiza(dt, t) {
     fogo += ((.92 + Math.sin(t * 9.1) * .05 + Math.sin(t * 15.7 + 1) * .04 + (Math.random() - .5) * .1) - fogo) * Math.min(1, dt * 14); U.peso.value.set(HORA.value.x, HORA.value.y, HORA.value.z * fogo); fogoU.t.value = t; fogoU.forca.value = .75 + escuro * .25;
-    for (const p of soltas) { if (!p.visible) continue; const o = p.o; o.t += dt; if (o.t > o.vida) { p.visible = false; continue; } o.vy += o.g * dt; p.position.x += o.vx * dt; p.position.y = Math.max(.03, p.position.y + o.vy * dt); p.position.z += o.vz * dt; const k = o.t / o.vida; p.scale.setScalar(Math.max(.001, o.s * (1 + o.cresce * k) * Math.min(1, (1 - k) * 3, k * 9))); }
+    for (const p of soltas) { if (!p.visible) continue; const o = p.o; o.t += dt; if (o.t > o.vida) { p.visible = false; continue; } o.vy += o.g * dt; p.position.x += o.vx * dt; p.position.y += o.vy * dt; if (o.g && p.position.y < .03) p.position.y = .03; p.position.z += o.vz * dt; const k = o.t / o.vida; p.scale.setScalar(Math.max(.001, o.s * (1 + o.cresce * k) * Math.min(1, (1 - k) * 3, k * 9))); }
     if ((tv -= dt) < 0 && !andar) { tv = .5; solta('vapor', 1.05 + Math.random() * .3 - .15, 1.5, -4.75, { vy: .25, vida: 2, s: .16, cresce: 1.6 }); }
+    if ((tb -= dt) < 0 && transito.G.visible) { tb = .3; const [x, z] = BUEIROS[Math.random() * BUEIROS.length | 0]; solta('fumaca', x + Math.random() * .3 - .15, CALCADA_Y + (andar ? DESCE : 0) + .1, z, { vx: .12, vy: .55 + Math.random() * .25, vida: 3.6, s: .7, cresce: 2.6 }); } transito.atualiza(dt);
     tToque += dt; toque.material.opacity = Math.max(0, .8 - tToque * 1.7); toque.scale.setScalar(1 + tToque * .8); tapetes.forEach((q, i) => { const a = brilho[i]; q.m.material.opacity = a > 0 ? a * (.6 + Math.sin(t * 5) * .3) : 0; q.v.material.opacity = erro >= 0 && erro !== i ? .5 : 0; });
   }
   function acende(modo, certa = -1) { brilho = [0, 1, 2, 3].map(i => modo === 'todos' ? .75 : modo === 'certa' && i === certa ? 1 : 0); erro = modo === 'certa' ? certa : -1; tapetes.forEach(q => q.m.material.color.set(modo === 'certa' ? '#c8f0a0' : '#ffd896')); }
   hora(20);
-  return { r, cena, camera, cam, segue, mira, zoom, arrasta, lanca, centra, prepara, mostra, get andar() { return andar; }, hora, mede, pega, naTela, atualiza, solta, festa, marca, acende, retrato, desenha, mural: n => mural.pinta(...(ultimos = [n])), placar: (l, c) => placar.pinta(...(ultimoPlacar = [l, c])), escuro: () => escuro, get escala() { return escala; } };
+  return { r, cena, camera, cam, transito, get cidade() { return !arq.info.bairro.vazio; }, // andar ainda sem a imagem do bairro
+     segue, mira, rua, chega, zoom, arrasta, lanca, centra, prepara, mostra, get andar() { return andar; }, hora, mede, pega, naTela, atualiza, solta, festa, marca, acende, retrato, desenha, mural: n => mural.pinta(...(ultimos = [n])), placar: (l, c) => placar.pinta(...(ultimoPlacar = [l, c])), escuro: () => escuro, get escala() { return escala; } };
 }
