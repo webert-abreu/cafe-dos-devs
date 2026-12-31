@@ -5,7 +5,7 @@ import type { Dia, Trio } from './tipos.js';
 // O jogo, a página /anuncie e o servidor usam este mesmo arquivo.
 
 // Para onde vai quem clica em "Quero anunciar". Vazio: abre um pedido no GitHub do projeto.
-export const CONTATO = { whatsapp: '', email: '', github: 'webert-abreu/cafe-dos-devs' }; // whatsapp só com números: 5511999999999
+export const CONTATO = { whatsapp: '5555981590392', email: '', github: 'webert-abreu/cafe-dos-devs' }; // whatsapp só com números: 5511999999999
 
 export type LugarDeTelao = 'principal' | 'lateral' | 'vertical';
 export type LugarDeAnuncio = LugarDeTelao | 'pausa';
