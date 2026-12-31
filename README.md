@@ -1,10 +1,10 @@
 # Café dos Devs
 
-Uma cafeteria virtual para estudar programação e IA com outras pessoas, direto no navegador. Você escolhe um personagem, senta perto da lareira, liga o relógio e estuda ouvindo jazz.
+Uma cafeteria virtual para estudar programação e IA com outras pessoas, direto no navegador. Você escolhe um personagem, senta perto da lareira, liga o relógio e estuda ouvindo jazz e piano, com os arranha-céus de Nova York do lado de fora.
 
 **[Jogar agora no navegador](https://webert-abreu.github.io/cafe-dos-devs/)** (entre com a conta do GitHub para encontrar outras pessoas, ou jogue sozinho, sem conta)
 
-![A cafeteria à noite, com várias pessoas estudando](docs/cafeteria.jpg)
+![O café visto de cima, numa esquina de Nova York à noite](publico/compartilha.jpg)
 
 ## Rodar
 
@@ -35,7 +35,10 @@ Para chamar quem está na mesma rede, ligue com `REDE=1` e passe o endereço do 
 - **Pé de café.** Cresce com os minutos estudados. Com 120 minutos amadurece e dá uma colheita, e são seis variedades.
 - **Surpresas e álbum.** Enquanto você estuda, aparecem surpresas com grãos, XP ou uma das 24 figurinhas sobre a história da computação.
 - **Conquistas e baús.** Vinte conquistas para completar e três baús por semana, conforme os minutos estudados.
-- **Dois andares.** O salão tem mesas em L, cantos estofados e três sofás na lareira. A escada leva à biblioteca, com cabines de foco e poltronas.
+- **Dois andares.** O salão tem quatro cabines, mesas compridas e três sofás na lareira. A escada leva à biblioteca, com mais mesas de estudo e poltronas.
+- **Nova York lá fora.** Arranha-céus acesos, telões, avião, helicóptero, táxis e holofotes, com dia e noite conforme o relógio. Quando a casa bate a meta do dia, tem fogos.
+- **Crachá.** Sua foto do GitHub, nível, sequência, calendário e conquistas num cartão que dá para compartilhar, como imagem ou como link.
+- **Música de verdade.** Sax e piano calmos, piano clássico, Gershwin, jazz e groove, com volume igualado entre as gravações.
 - **Trilhas.** Lições curtas de programação e de IA, com três perguntas cada.
 - **Desafio do dia.** Um exercício de JavaScript com editor e testes na hora. O código roda isolado, no navegador de quem escreveu.
 - **Roda de Perguntas.** Um quiz ao vivo em que a resposta é andar até o tapete certo, na biblioteca.

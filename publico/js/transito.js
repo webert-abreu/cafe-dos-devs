@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { CALCADA_Y, DESCE, MEIO_FIO, POSTES, SEMAFOROS } from './bairro.js';
 import { carro } from './carros.js';
 import { COR_DIA, EXPO, FILME, HORA, ILUMINA, novaLuz } from './luz.js';
-import { criaRotas } from './rotas.js';
+import { criaRotas, FUNDO } from './rotas.js';
 
-const CHAO = CALCADA_Y - MEIO_FIO, FROTA = [['taxi', '#e8a90c', 1], ['taxi', '#e8a90c', 1], ['taxi', '#e8a90c'], ['sedan', '#20242b', 1], ['sedan', '#7d1a17'], ['suv', '#e4e6e8'], ['suv', '#1d3a5c', 1], ['hatch', '#1f5a46'], ['furgao', '#2c62a8'], ['onibus', '#ffffff']];
+const CHAO = CALCADA_Y - MEIO_FIO, FROTA = [['taxi', '#e8a90c', 1], ['taxi', '#e8a90c', 1], ['taxi', '#e8a90c'], ['sedan', '#20242b', 1], ['sedan', '#7d1a17'], ['suv', '#e4e6e8'], ['suv', '#1d3a5c', 1], ['hatch', '#1f5a46'], ['furgao', '#2c62a8'], ['onibus', '#ffffff'], ['taxi', '#e8a90c'], ['taxi', '#e8a90c'], ['sedan', '#20242b'], ['suv', '#e4e6e8'], ['taxi', '#e8a90c'], ['hatch', '#1f5a46']];
 const lataria = (L, freio, noite) => new THREE.ShaderMaterial({ vertexColors: true, uniforms: { L, freio, noite, expo: EXPO, hora: HORA, corDia: COR_DIA, brilho: { value: .25 } },
   vertexShader: 'attribute float liso; varying vec3 vN, vP, vC; varying float vL; void main() { vC = color; vL = liso; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
   fragmentShader: `varying vec3 vN, vP, vC; varying float vL; uniform vec3 hora, corDia; uniform float freio, noite;
@@ -27,6 +27,6 @@ export function criaTransito(cena, noite) {
   function ilumina(x, z, L) { // o que os postes e o céu jogam em cima do carro
     const n = HORA.value.x, d = HORA.value.y, c = COR_DIA.value, y = .9; for (const [k, a, b, e] of [[0, .035, .85, c.r], [1, .042, .95, c.g], [2, .07, 1.05, c.b]]) { const v = a * n + b * .8 * d * e; L[k].set(v * .62, 0, v * .5, 0); }
     for (const [lx, ly, lz, i] of luzes) { const X = lx - x, Y = ly + .3 - y, Z = lz - z, r2 = X * X + Y * Y + Z * Z; if (r2 > 220) continue; const r = Math.sqrt(r2), e = i * n / Math.max(3, r2) / Math.PI; for (const [k, q] of [[0, 1], [1, .64], [2, .34]]) { const v = e * q; L[k].x += v * .25; L[k].y += v * .5 * X / r; L[k].z += v * .5 * Y / r; L[k].w += v * .5 * Z / r; } } }
-  function atualiza(dt) { if (!G.visible) return; rotas.anda(Math.min(dt, .1)); for (const { q, o, L, freio } of vivos) { o.visible = !!q.c && Math.abs(q.x) < 45 && Math.abs(q.z) < 45; if (!o.visible) continue; o.position.set(q.x, CHAO, q.z); o.rotation.y = q.r; freio.value = q.freia; ilumina(q.x, q.z, L); } mF.opacity = .55 * noite.value; for (const { s, l } of faróis) { const a = rotas.sinal(s.mao); for (const [c, m] of l) m.material.color.set(COR[c][a === c ? 1 : 0]); } }
+  function atualiza(dt) { if (!G.visible) return; rotas.anda(Math.min(dt, .1)); for (const { q, o, L, freio } of vivos) { o.visible = !!q.c && q.x < 45 && q.z < 45 && q.x > 1 - FUNDO && q.z > 1 - FUNDO; if (!o.visible) continue; o.position.set(q.x, CHAO, q.z); o.rotation.y = q.r; freio.value = q.freia; ilumina(q.x, q.z, L); } mF.opacity = .55 * noite.value; for (const { s, l } of faróis) { const a = rotas.sinal(s.mao); for (const [c, m] of l) m.material.color.set(COR[c][a === c ? 1 : 0]); } }
   return { G, rotas, atualiza, andar: an => { G.position.y = an ? DESCE : 0; } };
 }

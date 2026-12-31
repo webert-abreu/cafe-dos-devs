@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Café dos Devs</title>
 <meta name="description" content="Uma cafeteria virtual para estudar programação e inteligência artificial junto com outras pessoas.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Café dos Devs">
+<meta property="og:title" content="Café dos Devs">
+<meta property="og:description" content="Uma cafeteria virtual em Nova York para estudar programação e IA com outras pessoas.">
+<meta property="og:image" content="https://cafe-dos-devs.onrender.com/compartilha.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1c100a">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="preload" href="cenario/luz0.webp" as="fetch" crossorigin>
@@ -38,7 +46,7 @@ addEventListener('error', () => { const s = sessionStorage, k = 'cafe:recarga'; 
 </main>
 
 <div id="hud" hidden>
-  <section id="eu"><button id="perfil"><b id="nv">1</b><span><strong id="meunome"></strong><small id="titulo"></small></span></button><button id="valores" aria-label="Ver o seu dia"><span id="seq" title="Dias seguidos"></span><span id="graos" title="Grãos para gastar no balcão e na lojinha"></span></button></section>
+  <section id="eu"><button id="perfil"><img id="rosto" alt="" hidden><b id="nv">1</b><span><strong id="meunome"></strong><small id="titulo"></small></span></button><button id="valores" aria-label="Ver o seu dia"><span id="seq" title="Dias seguidos"></span><span id="graos" title="Grãos para gastar no balcão e na lojinha"></span></button></section>
   <div id="lado"><section id="passo" aria-live="polite"></section><button id="missoes"></button></div>
   <nav id="topo" aria-label="Opções"><span id="gente"></span><button id="btmusica"></button><button id="btajuda" aria-label="Ajuda"></button></nav>
   <section id="timer" hidden></section>

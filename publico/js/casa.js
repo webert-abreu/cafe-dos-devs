@@ -4,6 +4,7 @@ import { ASSENTOS, ENTRADA, RODA, SALAS, TRAJETO, tapeteEm } from './planta.js';
 import { BAUS, CARDAPIO, COLHEITA, CONQUISTAS, ESPERA_EMBALO, MAX_SURPRESAS, PRIMEIRA_SURPRESA, PROXIMA_SURPRESA, GRAO_MINUTO, LOJA, META_CASA, METAS, MIN_BONUS, PREMIO_MISSAO, SELOS, TEMAS, XP_MINUTO, arrumaAvatar, embaloEntre, missoesDe, nivel, numeroDoDia, sorteiaPremio } from './regras.js';
 import { LICOES, PERGUNTAS } from './licoes.js';
 import { desafioDe } from './desafios.js';
+import { paraLista } from './cracha.js';
 
 const EMOTES = new Set(['acenar', 'rir', 'palmas', 'dancar']);
 export const limpa = (s, n) => String(s ?? '').normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -40,7 +41,7 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
   }
   const daSemana = p => { const ini = segundaDe(hoje()); return Object.entries(p.dias).reduce((s, [d, v]) => d >= ini ? s + v.min : s, 0); };
   function placar() {
-    return Object.values(dados.pessoas).map(p => ({ nome: p.nome, n: nivel(p.xp).n, min: Math.floor(daSemana(p)) })).filter(p => p.min > 0).sort((a, b) => b.min - a.min).slice(0, 8);
+    return Object.entries(dados.pessoas).map(([id, p]) => ({ nome: p.nome, foto: fotoDe(id), av: p.av?.p, n: nivel(p.xp).n, min: Math.floor(daSemana(p)) })).filter(p => p.min > 0).sort((a, b) => b.min - a.min).slice(0, 8);
   }
   const casaHoje = () => { const d = hoje(); if (dados.casa.dia !== d) dados.casa = { dia: d, min: 0, ok: false }; return dados.casa; };
   const resumoCasa = () => ({ min: Math.floor(casaHoje().min), meta: META_CASA, ok: casaHoje().ok });
@@ -58,7 +59,9 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
     if (ja) return vai(); j.copiando = setTimeout(vai, Math.max(1000, 15000 - (Date.now() - (j.copiou ?? 0))) / velocidade); j.copiando.unref?.();
   }
   // o que os outros enxergam
-  const publico = j => ({ id: j.id, nome: j.nome, av: j.p.av, usa: j.p.usa, n: nivel(j.p.xp).n, an: j.an, x: j.x, z: j.z, r: j.r, a: j.a, s: j.s, foco: j.foco ? { ini: j.foco.ini, fim: j.foco.fim, tema: j.foco.tema, base: j.foco.base, pausa: j.foco.pausa } : null, xic: j.xic });
+  const fotoDe = pid => Number(/^gh(\d{1,15})$/.exec(pid)?.[1]) || undefined; // o número da conta do GitHub, que é público
+  const crachaDe = j => { const p = perfilPara(j.p); return { nome: j.nome, foto: fotoDe(j.pid), xp: p.xp, seq: p.seq, melhor: p.melhor, total: Math.floor(p.total), cal: p.calendario.map(d => (d.min >= 50 ? 3 : d.min >= 20 ? 2 : d.min ? 1 : 0) + (d.c ? 4 : 0)).join(''), conq: p.conq.slice(-6), nc: p.conq.length, album: p.album.length, av: p.av.p, frase: p.frase ?? '', dia: p.dia, criado: p.criado }; };
+  const publico = j => ({ id: j.id, nome: j.nome, foto: fotoDe(j.pid), av: j.p.av, usa: j.p.usa, n: nivel(j.p.xp).n, an: j.an, x: j.x, z: j.z, r: j.r, a: j.a, s: j.s, foco: j.foco ? { ini: j.foco.ini, fim: j.foco.fim, tema: j.foco.tema, base: j.foco.base, pausa: j.foco.pausa } : null, xic: j.xic });
 
   function ganha(j, { xp = 0, graos = 0, por = '' }) {
     const antes = nivel(j.p.xp).n; j.p.xp += xp; j.p.graos += graos;
@@ -130,7 +133,7 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
   }
 
   // ---------- entrada, saída e mensagens ----------
-  const VEL = { geral: [40, 90], chat: [.8, 5], emote: [.7, 3], pedir: [.3, 3], licao: [.3, 4], diario: [.05, 2], roda: [.1, 2], compra: [1, 4], avatar: [.3, 3], aplaude: [1, 6], foco: [.5, 5], escada: [.5, 4], abre: [1, 4], checkin: [.5, 3], copia: [.2, 2], desafio: [.3, 3] };
+  const VEL = { geral: [40, 90], chat: [.8, 5], emote: [.7, 3], pedir: [.3, 3], licao: [.3, 4], diario: [.05, 2], roda: [.1, 2], compra: [1, 4], avatar: [.3, 3], aplaude: [1, 6], foco: [.5, 5], escada: [.5, 4], abre: [1, 4], checkin: [.5, 3], copia: [.2, 2], ver: [1, 6], frase: [.3, 4], desafio: [.3, 3] };
   function pode(j, tipo) { const [porSeg, cap] = VEL[tipo], t = Date.now(), v = (j.vel[tipo] ??= { f: cap, t }); v.f = Math.min(cap, v.f + (t - v.t) / 1000 * porSeg); v.t = t; if (v.f < 1) return false; v.f--; return true; }
   const aviso = m => todos({ t: 'chat', aviso: true, m });
   const notas = () => dados.mural.slice(-30).map(n => ({ id: n.id, nome: n.nome, m: n.m, min: n.min, tema: n.tema, dia: n.dia, palmas: n.palmas.length }));
@@ -211,6 +214,9 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
     compra(j, m) { const it = LOJA.find(c => c.id === m.i); if (!it || j.p.itens.includes(it.id) || !pode(j, 'compra')) return; if (j.p.graos < it.preco) return j.manda({ t: 'aviso', m: `Faltam ${it.preco - j.p.graos} grãos.` }); j.p.graos -= it.preco; j.p.itens.push(it.id); j.p.usa[it.tipo] = it.id; todos({ t: 'visual', id: j.id, av: j.p.av, usa: j.p.usa }); mandaPerfil(j); gravar(); },
     usa(j, m) { const it = LOJA.find(c => c.id === m.i); if (!it || !j.p.itens.includes(it.id) || !pode(j, 'compra')) return; if (j.p.usa[it.tipo] === it.id) delete j.p.usa[it.tipo]; else j.p.usa[it.tipo] = it.id; todos({ t: 'visual', id: j.id, av: j.p.av, usa: j.p.usa }); mandaPerfil(j); gravar(); },
     avatar(j, m) { if (!pode(j, 'avatar')) return; j.p.av = arrumaAvatar(m.av); todos({ t: 'visual', id: j.id, av: j.p.av, usa: j.p.usa }); mandaPerfil(j); gravar(); },
+    ver(j, m) { const o = gente.get(m.id); if (o && pode(j, 'ver')) j.manda({ t: 'cracha', id: o.id, d: crachaDe(o) }); },
+    frase(j, m) { if (!pode(j, 'frase')) return; j.p.frase = limpa(m.m, 60); mandaPerfil(j); gravar(); },
+    compartilha(j) { if (pode(j, 'ver')) j.manda({ t: 'link', c: lacre && fotoDe(j.pid) ? lacre.cartao(paraLista(crachaDe(j))) : null }); }, // o link leva os dados com ele, assinados
     copia(j) { if (pode(j, 'copia')) copia(j, true); }, // a pessoa vai sair e quer levar tudo
     apaga(j) { encerra(j, 'saiu'); delete dados.pessoas[j.pid]; dados.mural = dados.mural.filter(n => n.pid !== j.pid); j.manda({ t: 'apagado' }); gente.delete(j.id); todos({ t: 'saiu', id: j.id }); todos({ t: 'mural', mural: notas() }); j.id = 0; gravar(); },
   };

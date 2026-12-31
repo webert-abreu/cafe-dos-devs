@@ -15,8 +15,8 @@ export async function achaServidor() {
 }
 
 // ---------- conta do GitHub ----------
-/** Quem está com login feito neste navegador: { login }, ou null. Quem confere de verdade é o servidor. */
-export function conta() { try { const [t] = guarda.le('passe').split('.'), o = JSON.parse(atob(t.replace(/-/g, '+').replace(/_/g, '/'))); return o.ate > Date.now() ? { login: o.login } : null; } catch { return null; } }
+/** Quem está com login feito neste navegador: { login, id }, ou null. Quem confere de verdade é o servidor. */
+export function conta() { try { const [t] = guarda.le('passe').split('.'), o = JSON.parse(atob(t.replace(/-/g, '+').replace(/_/g, '/'))); return o.ate > Date.now() ? { login: o.login, id: o.id } : null; } catch { return null; } }
 export function vaiLogin(servidor) { const n = crypto.randomUUID(), u = new URL(location.href); u.hash = ''; sessionStorage.setItem('cafe:ida', n); addEventListener('pageshow', e => { if (e.persisted) location.reload(); }); location.assign(`${servidor}/entrar?${new URLSearchParams({ volta: u.href, n })}`); }
 /** Na volta do GitHub o passe vem depois do #, que não sai do navegador. Só vale se foi esta aba que pediu. Devolve um recado se deu errado. */
 export function voltaDoLogin() {

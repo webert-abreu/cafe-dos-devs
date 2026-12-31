@@ -8,18 +8,22 @@ export const SALA = SALAS[0];
 export const ENTRADA = { x: 1, z: 6.5, r: PI };
 export const PORTA = { x0: .2, x1: 1.8 };
 
-export const MESOES = [{ x: 6.1, z: 5.2, w: 3.8, d: 1 }, { x: 6.7, z: 1.6, w: 3.8, d: 1 }, { an: 1, x: 4.4, z: 3.4, w: 3.8, d: 1 }];
+// O salão é organizado por um corredor da porta ao balcão (x de 0 a 2): bancos à esquerda, mesas de trabalho à direita.
+// A biblioteca é a sala de leitura: quatro mesões em fileira.
+export const MESOES = [{ x: 6.3, z: 5.3 }, { x: 6.3, z: 2.5 }, ...[-3.2, -.63, 1.94, 4.5].map(z => ({ an: 1, x: 5.6, z }))].map(m => ({ w: 3.8, d: 1, ...m }));
 // Mesa em L: tampo comprido em x e um braço para a frente, à direita.
-export const MESAS_L = [{ x: -2.1, z: 2.7 }, { x: 1.9, z: -1.2 }, { an: 1, x: 4.2, z: -1.7 }];
+export const MESAS_L = [{ x: 5.9, z: -1.6 }, { an: 1, x: .6, z: 1 }];
 // Canto em L: banco estofado encostado em duas divisórias, com mesa e duas cadeiras. x e z são a quina de trás.
-export const CANTOS = [{ x: -7.5, z: 1.9 }, { x: -7.5, z: 4.75 }, { x: 5.2, z: -4.3 }];
+export const CANTOS = [-7.7, -4.1].flatMap(x => [1.85, 4.72].map(z => ({ x, z })));
 // Duas poltronas com uma mesinha no meio. "de" é o lado em que elas ficam.
-export const DUPLAS = [{ x: 2.4, z: 3.6, de: 'x' }, { x: 9, z: -2.7, de: 'z' }, { an: 1, x: -4.7, z: -3.1, de: 'x' }, { an: 1, x: -.9, z: -3.1, de: 'x' }, { an: 1, x: .75, z: 3, de: 'z' }];
+export const DUPLAS = [{ x: -1.2, z: -1.2, de: 'z' }, { x: 3.2, z: -1.2, de: 'z' }, { an: 1, x: -4.7, z: -3.1, de: 'x' }, { an: 1, x: -.9, z: -3.1, de: 'x' }, { an: 1, x: .7, z: 4.75, de: 'x' }];
 export const SOFAS = [{ x: -6.3, z: -3.75, r: 0 }, { x: -6.3, z: .5, r: PI }, { x: -3.7, z: -1.62, r: -PI / 2 }, { an: 1, x: -7.35, z: 2.8, r: PI / 2 }], SOFA = { w: 2.74, d: .92 };
 export const CENTRO = { x: -6.25, z: -1.62, raio: .62 };
 export const CABINES = [-3.9, -2.3, -.7].map(z => ({ an: 1, x: -7.67, z, w: 1.3, d: .66 }));
 export const POLTRONA = { x: -8.05, z: -5.95, r: PI / 4 };
 export const BALCAO = { x0: -3.2, x1: 3.4, z0: -5.25, z1: -4.5 };
+export const PLANTAS = [{ x: 9.75, z: -2.6, id: 'potted_plant_01', e: 1 }, { x: 9.75, z: 1.05, id: 'potted_plant_01', e: .95 }, { x: 9.75, z: 7, id: 'pachira', e: 1.15 }, { x: -.75, z: 7.05, id: 'potted_plant_01', e: .85 }, { an: 1, x: 7.5, z: 5.55, id: 'pachira', e: 1 }, { an: 1, x: 7.55, z: -4.35, id: 'potted_plant_01', e: 1 }, { an: 1, x: -7.55, z: 5.5, id: 'potted_plant_01', e: .9 }];
+export const GLOBO = { x: 1.75, z: -2.35 }, QUADRO2 = { x: -2.1, z: 5.35 };
 export const LAREIRA = { z: -1.6, w: 2.3, d: .55 };
 export const JANELA = { z0: 1.7, z1: 5, y0: 1.05, y1: 3.5 }, JANELA2 = { z0: 1.1, z1: 4.5, y0: .95, y1: 3.3 };
 
@@ -45,7 +49,7 @@ export const tapeteEm = (x, z, an = RODA.an) => an !== RODA.an ? -1 : TAPETES.fi
 // y: quanto o corpo sobe ao sentar. mesaY: altura do apoio do notebook e da xícara; colo: sem mesa na frente; mesa: quem divide a mesma mesa.
 export const ASSENTOS = [];
 let mesa = 0; const poe = (an, x, z, r, tipo, o = {}) => ASSENTOS.push({ an: an ?? 0, x, z, r, tipo, mesa, y: 0, mesaY: .77, frente: .52, sai: [x - Math.sin(r) * .66, z - Math.cos(r) * .66], ...o });
-for (const m of MESOES) { for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) poe(m.an, m.x + i * 1.2, m.z + s * .74, s > 0 ? PI : 0, 'cadeira'); mesa++; }
+for (const m of MESOES) { for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) poe(m.an, m.x + i * 1.2, m.z + s * .74, s > 0 ? PI : 0, 'cadeira', { sai: [m.x + i * 1.2, m.z + s * 1.25] }); mesa++; }
 for (const m of MESAS_L) { for (const [x, z, r] of [[-1, -.8, 0], [0, -.8, 0], [1, -.8, 0], [1.9, 1.3, -PI / 2], [-1, .8, PI], [-.14, .8, PI], [.3, 1.62, PI / 2]]) poe(m.an, m.x + x, m.z + z, r, 'conforto', { y: .02 }); mesa++; }
 for (const c of CANTOS) { for (const [x, z, sx, sz] of [[1.42, .4, 2.8, .4], [2.08, .4, 2.8, .4]]) poe(c.an, c.x + x, c.z + z, 0, 'banqueta', { y: .02, frente: .55, sai: [c.x + sx, c.z + sz] }); poe(c.an, c.x + .4, c.z + 1.14, PI / 2, 'banqueta', { y: .02, frente: .55, sai: [c.x + .4, c.z + 2.05] }); for (const x of [1.42, 2.1]) poe(c.an, c.x + x, c.z + 1.84, PI, 'conforto', { y: .02, frente: .5 }); mesa++; }
 for (let i = 0; i < 4; i++) poe(0, .15 + i * .95, -4.02, PI, 'banco', { y: .24, mesaY: 1.1, frente: .55, sai: [.15 + i * .95, -3.4] }); mesa++;
@@ -77,9 +81,9 @@ export const OBSTACULOS = [
   // salão
   caixa(0, BALCAO.x0, BALCAO.x1, SALA.z0, BALCAO.z1), caixa(0, SALA.x0, -5.05, SALA.z0, -7.05), caixa(0, SALA.x0, -9.05, SALA.z0, -4.2), caixa(0, ESCADA.x0 - .05, SALA.x1, SALA.z0, ESCADA.z1),
   caixa(0, SALA.x0, SALA.x0 + LAREIRA.d + .1, LAREIRA.z - LAREIRA.w / 2, LAREIRA.z + LAREIRA.w / 2), caixa(0, SALA.x0, -8.9, .02, 1.28), caixa(0, SALA.x0, -9.05, JANELA.z0 - .1, JANELA.z1 + .1), caixa(0, SALA.x0, -8.8, 5.2, 7.3),
-  roda(0, CENTRO.x, CENTRO.z, CENTRO.raio), roda(0, -8.75, -4.75, .24), roda(0, -4.6, -7.2, .4), roda(0, -8.95, -3.45, .3), roda(0, 9.75, -.3, .3), roda(0, 9.75, 7, .32), roda(0, -2, 7.05, .32), roda(0, 2.75, 6.95, .42), roda(0, POLTRONA.x, POLTRONA.z, .42),
+  roda(0, CENTRO.x, CENTRO.z, CENTRO.raio), roda(0, -8.75, -4.75, .24), roda(0, -4.6, -7.2, .4), roda(0, -8.95, -3.45, .3), ...PLANTAS.map(p => roda(p.an, p.x, p.z, .32)), roda(0, 2.75, 6.95, .42), roda(0, POLTRONA.x, POLTRONA.z, .42),
   // biblioteca
-  caixa(1, SALAS[1].x0, 2.5, SALAS[1].z0, -5.55), caixa(1, POCO.x0 - .05, SALAS[1].x1, SALAS[1].z0, POCO.z1 + .05), roda(1, 7.5, 5.5, .32), roda(1, 7.55, -4.3, .32), roda(1, -7.55, 5.5, .32), roda(1, -.5, 5.35, .42), roda(1, .35, -.1, .34),
+  caixa(1, SALAS[1].x0, 2.5, SALAS[1].z0, -5.55), caixa(1, POCO.x0 - .05, SALAS[1].x1, SALAS[1].z0, POCO.z1 + .05), roda(1, QUADRO2.x, QUADRO2.z, .42), roda(1, GLOBO.x, GLOBO.z, .34),
   // móveis que se repetem
   ...MESOES.map(m => caixa(m.an, m.x - m.w / 2, m.x + m.w / 2, m.z - m.d / 2, m.z + m.d / 2)), ...MESAS_L.flatMap(m => [caixa(m.an, m.x - 1.5, m.x + 1.6, m.z - .5, m.z + .5), caixa(m.an, m.x + .6, m.x + 1.6, m.z, m.z + 2)]),
   ...CANTOS.flatMap(c => [caixa(c.an, c.x, c.x + 2.45, c.z, c.z + .66), caixa(c.an, c.x, c.x + .66, c.z, c.z + 1.65), caixa(c.an, c.x + .8, c.x + 2.45, c.z + .8, c.z + 1.54)]),

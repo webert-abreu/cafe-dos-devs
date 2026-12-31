@@ -7,7 +7,7 @@ import { VARIEDADES } from './regras.js';
 const zona = id => ZONAS.find(z => z.id === id).alvo;
 const paradas = J => [
   { t: `Que bom ter você aqui, ${J.perfil.nome}!`, d: 'O café fica numa esquina de Nova York. Aqui a gente estuda programação e IA no próprio ritmo, com jazz e boa companhia. Vamos dar uma volta? São cinco paradas, menos de um minuto.', b: 'Mostrar o café' },
-  { t: 'Sente e estude', d: 'Toque em Estudar, diga o que quer aprender e por quanto tempo. Seu personagem acha uma mesa sozinho e o relógio já começa.', em: [-2.1, 1.2, 2.7], alto: 6.2 },
+  { t: 'Sente e estude', d: 'Toque em Estudar, diga o que quer aprender e por quanto tempo. Seu personagem acha uma mesa sozinho e o relógio já começa.', em: [6.3, 1.2, 3.6], alto: 6.6 },
   { t: 'O relógio cuida do tempo', d: 'Ele conta a sessão, aceita pausa e toca o sino quando acaba. Pode trocar de aba para estudar: ele continua contando.', em: RELOGIO, alto: 5.2 },
   { t: 'Estudar faz crescer', d: 'Cada minuto rende grãos para gastar aqui no balcão e faz crescer o seu pé de café. Com 120 minutos ele amadurece e você colhe.', em: zona('cardapio'), alto: 6, pe: true },
   { t: 'Sem ideia do que estudar?', d: 'A estante tem lições de um minuto sobre programação e IA, e um desafio de código novo por dia.', em: zona('trilhas'), alto: 5.6 },

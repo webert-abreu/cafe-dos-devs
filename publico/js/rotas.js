@@ -1,6 +1,6 @@
 // O trânsito em volta do café: caminhos, semáforo e a distância entre um carro e outro. Só contas, sem desenho.
 import { FAIXAS, FORA, QUADRA as Q } from './bairro.js';
-const PASSO = .25, LONGE = 46, RAIO = 3.4;
+const PASSO = .25, LONGE = 46, RAIO = 3.4; export const FUNDO = 118; // para o lado dos arranha-céus as ruas seguem bem mais longe
 // um caminho com as esquinas arredondadas, medido de 25 em 25 cm
 function caminho(pts, volta) {
   const l = [], n = pts.length, reta = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(d / .05)); for (let i = 0; i < k; i++) l.push([a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k]); };
@@ -13,8 +13,8 @@ function caminho(pts, volta) {
 export function ponto(c, s, o = [0, 0]) { let i = s / PASSO; const n = c.pts.length; if (c.volta) i = (i % n + n) % n; const a = Math.min(n - 1, Math.max(0, Math.floor(i))), b = c.volta ? (a + 1) % n : Math.min(n - 1, a + 1), k = i - a; o[0] = c.pts[a][0] + (c.pts[b][0] - c.pts[a][0]) * k; o[1] = c.pts[a][1] + (c.pts[b][1] - c.pts[a][1]) * k; if (!c.volta) { const [u, v] = i < 0 ? [0, 1] : i > n - 1 ? [n - 2, n - 1] : [0, 0]; if (u !== v) { const e = i < 0 ? i : i - (n - 1); o[0] += (c.pts[v][0] - c.pts[u][0]) * e; o[1] += (c.pts[v][1] - c.pts[u][1]) * e; } } return o; }
 const [d, f] = FAIXAS, X0 = o => Q.x0 - o, X1 = o => Q.x1 + o, Z0 = o => Q.z0 - o, Z1 = o => Q.z1 + o;
 export const VOLTA = caminho([[X0(d), Z1(d)], [X1(d), Z1(d)], [X1(d), Z0(d)], [X0(d), Z0(d)]], true);
-export const RETAS = [[[-LONGE, Z1(f)], [LONGE, Z1(f)]], [[X1(f), LONGE], [X1(f), -LONGE]], [[LONGE, Z0(f)], [-LONGE, Z0(f)]], [[X0(f), -LONGE], [X0(f), LONGE]]].map(p => caminho(p));
-export const DOBRAS = [[[-LONGE, Z1(d)], [X1(d), Z1(d)], [X1(d), -LONGE]], [[X1(d), LONGE], [X1(d), Z0(d)], [-LONGE, Z0(d)]], [[LONGE, Z0(d)], [X0(d), Z0(d)], [X0(d), LONGE]], [[X0(d), -LONGE], [X0(d), Z1(d)], [LONGE, Z1(d)]]].map(p => caminho(p));
+export const RETAS = [[[-FUNDO, Z1(f)], [LONGE, Z1(f)]], [[X1(f), LONGE], [X1(f), -FUNDO]], [[LONGE, Z0(f)], [-FUNDO, Z0(f)]], [[X0(f), -FUNDO], [X0(f), LONGE]]].map(p => caminho(p));
+export const DOBRAS = [[[-FUNDO, Z1(d)], [X1(d), Z1(d)], [X1(d), -FUNDO]], [[X1(d), LONGE], [X1(d), Z0(d)], [-FUNDO, Z0(d)]], [[LONGE, Z0(d)], [X0(d), Z0(d)], [X0(d), LONGE]], [[X0(d), -FUNDO], [X0(d), Z1(d)], [LONGE, Z1(d)]]].map(p => caminho(p));
 
 // semáforo: 9 s para uma rua, 2,5 s tudo fechado, 9 s para a outra
 const VERDE = 9, LIMPA = 2.5; export function sinal(t, mao) { const c = 2 * (VERDE + LIMPA), q = ((t + (mao === 'x' ? 0 : VERDE + LIMPA)) % c + c) % c; return q < VERDE - 1.8 ? 'verde' : q < VERDE ? 'amarelo' : 'vermelho'; }

@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { criaCasa } from './publico/js/casa.js';
 import { criaLogin } from './login.js';
+import { daLista, resumo as resumoDe } from './publico/js/cracha.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), RAIZ = path.join(AQUI, 'publico');
 const PORTA = Number(process.env.PORT || 51980);
@@ -42,6 +43,9 @@ const lacre = SEGREDO.length < 16 ? null : {
     if (Buffer.byteLength(t) > 40000) t = JSON.stringify({ pid, p: { ...p, dias: Object.fromEntries(Object.entries(p.dias).sort(([a], [b]) => a < b ? -1 : 1).slice(-45)) } });
     return assina(t) + '.' + t;
   },
+  // crachá para compartilhar: vai inteiro no link, e só vale se saiu daqui
+  cartao(lista) { const t = Buffer.from(JSON.stringify(lista)).toString('base64url'); return `${t}.${assina('cartao:' + t).slice(0, 27)}`; },
+  lido(c) { const [t, a, sobra] = c.split('.'); if (!t || !a || sobra !== undefined || c.length > 2000) return null; const x = Buffer.from(a), y = Buffer.from(assina('cartao:' + t).slice(0, 27)); if (x.length !== y.length || !crypto.timingSafeEqual(x, y)) return null; try { const l = JSON.parse(Buffer.from(t, 'base64url')); return l[0] === 1 ? l : null; } catch { return null; } },
   abre(pid, c) {
     if (typeof c !== 'string' || c[43] !== '.') return null; const t = c.slice(44), a = Buffer.from(c.slice(0, 43)), b = Buffer.from(assina(t));
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null; const o = JSON.parse(t); return o.pid === pid ? o.p : null;
@@ -57,7 +61,15 @@ const casa = criaCasa({ dados, gravar, identifica, login: conta, lacre, max: MAX
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { casa.fecha(); salva(); for (const j of fios) j.fio.fecha(1012); setTimeout(() => process.exit(0), 700); });
 
 // ---------- arquivos ----------
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const limpo = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+function paginaPerfil(req, res, c) { // a página já sai daqui com o resumo, para o link aparecer bonito nas redes
+  fs.readFile(path.join(RAIZ, 'perfil.html'), 'utf8', (e, t) => {
+    if (e) return res.writeHead(500).end(); const l = lacre?.lido(c), aqui = `${PROXY ? 'https' : 'http'}://${req.headers.host}`; t = t.replace('<base href="./">', '<base href="/">');
+    if (l) { const d = daLista(l), nome = limpo(`${d.nome} no Café dos Devs`), nota = limpo(resumoDe(d)), og = (k, v) => `<meta property="og:${k}" content="${v}">\n`; t = t.replace(/<title>.*?<\/title>/, () => `<title>${nome}</title>`).replace(/(<meta name="description" content=")[^"]*/, (_, a) => a + nota).replace('<!--SOCIAL-->', () => og('type', 'profile') + og('site_name', 'Café dos Devs') + og('title', nome) + og('description', nota) + og('image', limpo(`${aqui}/compartilha.jpg`)) + og('image:width', 1200) + og('image:height', 630) + '<meta name="twitter:card" content="summary_large_image">').replace('id="dados">null<', () => `id="dados">${JSON.stringify(l).replace(/</g, '\\u003c')}<`); }
+    const b = Buffer.from(t); res.writeHead(l ? 200 : 404, { 'content-type': TIPOS['.html'], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'x-frame-options': 'SAMEORIGIN', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-length': b.length }).end(req.method === 'HEAD' ? undefined : b);
+  });
+}
 const comprimidos = new Map();
 const servidor = http.createServer((req, res) => {
   let u;
@@ -65,6 +77,7 @@ const servidor = http.createServer((req, res) => {
   if (u === '/saude') { const o = req.headers.origin; res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', vary: 'origin', ...(ORIGENS.has(o) && { 'access-control-allow-origin': o }) }).end(JSON.stringify({ ok: true, pessoas: casa.gente.size, login: login ? 'github' : undefined })); return; }
   if (login?.atende(req, res)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
+  if (u.startsWith('/perfil/')) return paginaPerfil(req, res, u.slice(8));
   if (u.endsWith('/')) u += 'index.html';
   const arq = path.join(RAIZ, path.normalize(u));
   if (!arq.startsWith(RAIZ + path.sep) || u.includes('\0')) { res.writeHead(403).end(); return; }
