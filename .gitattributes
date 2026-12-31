@@ -1,2 +1,5 @@
-# a segurança das páginas confere o conteúdo exato dos scripts de dentro delas
+# a segurança das páginas confere o conteúdo exato dos scripts de dentro delas, e o formatador espera a mesma quebra de linha em todo lugar
 *.html text eol=lf
+*.ts text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
