@@ -1,0 +1,2 @@
+# a segurança das páginas confere o conteúdo exato dos scripts de dentro delas
+*.html text eol=lf

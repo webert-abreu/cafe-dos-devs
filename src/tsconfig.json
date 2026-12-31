@@ -1,0 +1,6 @@
+{
+  // O servidor e os testes: vão para pronto/, junto com as regras do jogo que eles usam.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "rootDir": ".", "outDir": "../pronto", "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"] },
+  "include": ["servidor", "ferramentas"]
+}

@@ -1,0 +1,6 @@
+{
+  // O jogo: vira JavaScript em publico/js, que é o que o navegador abre.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "rootDir": ".", "outDir": "../../publico/js", "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": [] },
+  "include": ["."]
+}

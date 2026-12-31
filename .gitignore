@@ -4,3 +4,6 @@ dados/
 .DS_Store
 cenario/fonte/
 cenario/saida/
+# feito pelo npm run build
+publico/js/
+pronto/

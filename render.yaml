@@ -5,11 +5,11 @@ services:
     runtime: node
     plan: free
     region: virginia
-    buildCommand: node --version
-    startCommand: node servidor.js
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node pronto/servidor/servidor.js
     healthCheckPath: /saude
     buildFilter:
-      paths: [servidor.js, login.js, package.json, render.yaml, publico/**]
+      paths: [src/**, publico/**, package.json, package-lock.json, tsconfig.base.json, render.yaml]
     envVars:
       - key: NODE_VERSION
         value: "22"

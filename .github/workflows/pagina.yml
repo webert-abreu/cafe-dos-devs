@@ -1,9 +1,9 @@
-# Publica a pasta publico/ no GitHub Pages: é o jogo no modo solo.
+# Compila o jogo e publica a pasta publico/ no GitHub Pages: é o jogo no modo solo.
 name: Página
 on:
   push:
     branches: [main]
-    paths: ['publico/**', '.github/workflows/pagina.yml']
+    paths: ['src/**', 'publico/**', 'package-lock.json', 'tsconfig.base.json', '.github/workflows/pagina.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,15 +19,23 @@ jobs:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      # As ações ficam presas a uma versão exata: ninguém troca o código delas por baixo dos panos.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts && npm run build
       # Cada publicação fica numa pasta própria: o navegador guarda arquivos por alguns minutos e, sem isso, misturaria a versão velha com a nova.
       - run: |
           V=v-${GITHUB_SHA::10}
           mkdir site && cp -r publico "site/$V" && mv "site/$V/index.html" site/index.html
           sed -i "s|<meta charset=\"utf-8\">|&\n<base href=\"$V/\">|" site/index.html
           grep -q "<base href=\"$V/\">" site/index.html
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: site
       - id: pages
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

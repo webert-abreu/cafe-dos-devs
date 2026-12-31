@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- Aqui roda o código que a pessoa escreve no desafio. Nada de rede, de arquivos ou da conta: só contas. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:">
+<title>Execução do código</title>
+</head>
+<body>
+<script>
+'use strict';
+// o que roda no Worker: chama a função da pessoa com cada teste e compara o resultado
+function juiz() {
+  const saida = [], texto = v => { try { return typeof v === 'string' ? v : v === undefined ? 'undefined' : JSON.stringify(v); } catch { return String(v); } };
+  for (const k of ['log', 'info', 'warn', 'error']) console[k] = (...a) => { if (saida.length < 40) saida.push(a.map(texto).join(' ').slice(0, 300)); };
+  const igual = (a, b) => { if (Object.is(a, b)) return true; if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false; const x = Object.keys(a), y = Object.keys(b); return x.length === y.length && x.every(k => Object.hasOwn(b, k) && igual(a[k], b[k])); };
+  onmessage = ({ data: { codigo, fn, testes } }) => {
+    let f; try { f = new Function(codigo + '\n;return typeof ' + fn + '==="function"?' + fn + ':null')(); } catch (e) { return postMessage({ erro: e.name + ': ' + e.message, saida }); }
+    if (!f) return postMessage({ erro: 'Não achei a função ' + fn + '.', saida });
+    postMessage({ testes: testes.map(([args, certo]) => { try { const v = f(...args); return { ok: igual(v, certo), veio: texto(v) }; } catch (e) { return { ok: false, veio: e.name + ': ' + e.message }; } }), saida });
+  };
+}
+// só funciona dentro do jogo e isolada: aberta sozinha, ou sem o isolamento, não roda nada
+if (parent !== window && self.origin === 'null') {
+  let ja = false;
+  addEventListener('message', e => {
+    if (e.source !== parent || ja || !/^[A-Za-z_$][\w$]*$/.test(e.data.fn)) return; ja = true;
+    const { marca, ...tarefa } = e.data, w = new Worker(URL.createObjectURL(new Blob(['(' + juiz + ')()'], { type: 'text/javascript' }))), volta = o => parent.postMessage({ marca, ...o }, '*');
+    w.onmessage = m => { volta(m.data); w.terminate(); }; w.onerror = m => volta({ erro: m.message, saida: [] }); w.postMessage(tarefa);
+  });
+  parent.postMessage({ pronta: true }, '*');
+}
+</script>
+</body>
+</html>
