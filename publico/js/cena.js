@@ -2,7 +2,7 @@
 // (pasta cenario/), em três camadas de luz que se somam
 // conforme a hora, mais a distância de cada ponto. Assim só as pessoas e os carros são 3D ao vivo, e o jogo fica leve.
 import * as THREE from 'three';
-import { ASSENTOS, ESCADA, LAREIRA, RELOGIO, RODA, SALA, TAPETES, ZONAS } from './planta.js';
+import { ASSENTOS, ESCADA, LAREIRA, POCO, RELOGIO, RODA, SALA, SALAS, TAPETES, ZONAS } from './planta.js';
 import { ACIMA, ALTURA, ALTURA_B, DIREITA, LARGO, LARGURA, LARGURA_B, OLHO, POSICAO, TRAS } from './olho.js';
 import { COR_DIA, EXPO, FILME, HORA, luzEm, material, mistura, novaLuz, poeSondas, usaSondas } from './luz.js';
 import { vapor } from './objetos.js';
@@ -57,6 +57,10 @@ void main() { vec2 w = vec2(${((OLHO.esq - LARGO.esq) / largB).toFixed(6)}, ${((
   chama(.62, .6, SALA.x0 + .34, .16, LAREIRA.z + .06, 0); chama(.42, .42, SALA.x0 + .4, .15, LAREIRA.z - .24, 7); chama(.36, .36, SALA.x0 + .42, .15, LAREIRA.z + .32, 13);
 
   // ---------- tapetes da Roda e marca do clique ----------
+  // na imagem o piso conta como fundo; na biblioteca a rua passa atrás e abaixo dele, então o prédio, invisível, esconde os carros (o vão da escada fica aberto)
+  { const S = SALAS[1], m = new THREE.MeshBasicMaterial({ colorWrite: false }), dentro = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.BackSide }), poe = (g, k, x, y, z) => { const o = new THREE.Mesh(g, k); o.position.set(x, y, z); o.renderOrder = -5; grupos[1].add(o); };
+    for (const [a, b, c, d] of [[S.x0, S.x1, POCO.z1, S.z1], [S.x0, POCO.x0, S.z0, POCO.z1], [POCO.x1, S.x1, S.z0, POCO.z1]]) poe(new THREE.PlaneGeometry(b - a, d - c).rotateX(-PI / 2), m, (a + b) / 2, -.08, (c + d) / 2);
+    poe(new THREE.BoxGeometry(S.x1 - S.x0, -DESCE - .1, S.z1 - S.z0), dentro, (S.x0 + S.x1) / 2, DESCE / 2 - .05, (S.z0 + S.z1) / 2); }
   const tapetes = TAPETES.map(t => { const m = new THREE.Mesh(new THREE.RingGeometry((RODA.lado / 2 - .13) * Math.SQRT2, (RODA.lado / 2 - .05) * Math.SQRT2, 4, 1).rotateZ(PI / 4).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd896', transparent: true, opacity: 0, depthWrite: false })), v = new THREE.Mesh(new THREE.PlaneGeometry(RODA.lado - .1, RODA.lado - .1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0, depthWrite: false })); m.position.set(t.x, .02, t.z); v.position.set(t.x, .015, t.z); grupos[1].add(v, m); return { m, v }; });
   const toque = new THREE.Mesh(new THREE.RingGeometry(.2, .235, 40).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); toque.position.y = .02; cena.add(toque); let tToque = 9; const marca = (x, z) => { toque.position.x = x; toque.position.z = z; tToque = 0; };
 
