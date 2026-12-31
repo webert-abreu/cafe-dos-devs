@@ -129,7 +129,7 @@ $('#envia').append(aoVivo, quero, copia);
 function pedido() {
   const a = anuncio(),
     texto = `Quero anunciar no Café dos Devs.\n\nMarca: ${a.marca}\nFrase: ${a.frase}\nCor: ${a.cor}\nSite: ${a.site || '(preencher)'}\nPrévia: ${link()}`;
-  if (CONTATO.whatsapp) return `https://wa.me/${CONTATO.whatsapp}?` + new URLSearchParams({ text: texto });
+  if (CONTATO.whatsapp) return `https://wa.me/${CONTATO.whatsapp}?text=${encodeURIComponent(texto)}`;
   if (CONTATO.email)
     return `mailto:${CONTATO.email}?subject=${encodeURIComponent('Anúncio no Café dos Devs')}&body=${encodeURIComponent(texto)}`;
   return (
