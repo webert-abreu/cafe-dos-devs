@@ -17,6 +17,8 @@ import { CONQUISTAS, LOJA, embalo, embaloEntre, missoesDe, nivel, pe, numeroDoDi
 import { FAIXAS } from '../publico/js/faixas.js';
 import { segundaDe } from '../publico/js/casa.js';
 import { criaRotas } from '../publico/js/rotas.js';
+import { ANUNCIOS, CONVITE, confere, daPrevia, endereco, paraPrevia, valendo } from '../publico/js/letreiros.js';
+import { criaNumeros } from '../publico/js/numeros.js';
 
 const porta = () => new Promise(r => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 const PORTA = await porta(), pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'cafe-')), ARQ = path.join(pasta, 'cafe.json');
@@ -99,10 +101,35 @@ await testa('perguntas, desafios, níveis e missões estão bem montados', () =>
     c.manda('compartilha'); const { c: link } = await c.espera('link'), r = await fetch(`${B}/perfil/${link}`), t = await r.text(); assert.equal(r.status, 200); assert.match(t, /og:title" content="ana-dev no Café dos Devs/); assert.match(t, /og:image" content="http[^"]+compartilha\.jpg/); assert.ok(!t.includes('</script><b>') && !t.includes('segredo meu'));
     const [d, a] = link.split('.'), l = JSON.parse(Buffer.from(d, 'base64url')); l[3] = 99999; for (const ruim of [Buffer.from(JSON.stringify(l)).toString('base64url') + '.' + a, d, d + '.', d + '.x', link + '.x', '', '%00']) { const q = await fetch(`${B}/perfil/${ruim}`); assert.equal(q.status, 404, ruim); assert.ok(!(await q.text()).includes('ana-dev')); } c.fecha(); v.fecha();
   });
+  await testa('só quem é dono vê a audiência, e ela sobrevive quando o servidor perde os arquivos', async () => {
+    const reinicia = async () => { s.kill(); await new Promise(r => s.once('exit', r)); fs.rmSync(path.join(pasta, 'login.json'), { force: true }); s = await liga({ DONO: 'Dona-Do-Cafe' }); }, ve = async c => { c.recebidas.length = 0; c.manda('audiencia'); return (await c.espera('audiencia')).r; }; await reinicia();
+    const dona = passeDe(await loga({ id: 606, login: 'dona-do-cafe' })), outra = passeDe(await loga({ id: 707, login: 'curiosa' })), a = await chega({ passe: dona }), b = await chega({ passe: outra }); assert.equal(a.m.dono, true); assert.equal(b.m.dono, undefined);
+    b.manda('anuncio', { id: 'casa' }); b.manda('anuncio', { id: 'casa' }); b.manda('anuncio', { id: 'casa', c: 1 }); for (const id of ['constructor', '__proto__', 'inventado', 7, null]) b.manda('anuncio', { id }); b.manda('audiencia'); await dorme(150); assert.ok(!b.recebidas.some(m => m.t === 'audiencia'));
+    const r = await ve(a); assert.deepEqual(r.anuncios, [{ id: 'casa', v: 1, c: 1 }]); assert.equal(r.mes, 2); assert.equal(r.dias.length, 30); assert.equal(r.dias.at(-1)[1], 2); assert.ok(!/curiosa|dona/.test(JSON.stringify(r)));
+    b.manda('copia'); await dorme(150); const m = b.recebidas.findLast(m => m.t === 'copia' && m.n); assert.ok(m.n.length < 4000); assert.ok(!Buffer.from(m.n, 'base64url').toString('latin1').includes('casa'), 'quem guarda a cópia não consegue ler'); a.fecha(); b.fecha(); await dorme(60); await reinicia();
+    const c = await chega({ passe: outra, copia: m.c, numeros: m.n.slice(0, -4) + 'AAAA' }); c.fecha(); await dorme(60); const d = await chega({ passe: dona, numeros: m.n }), t = await ve(d); assert.deepEqual(t.anuncios, [{ id: 'casa', v: 1, c: 1 }]); assert.ok(t.mes >= 2); d.fecha(); await dorme(60); const e = await chega({ passe: dona, numeros: m.n }); assert.deepEqual((await ve(e)).anuncios, t.anuncios, 'a mesma cópia não conta duas vezes'); e.fecha();
+  });
   await testa('o passe continua valendo depois que o servidor reinicia', async () => { s.kill(); await new Promise(r => s.once('exit', r)); s = await liga(); const c = await chega({ passe }); assert.equal(c.m.eu.nome, 'maria-dev'); c.fecha(); });
   await testa('login ligado e sem as chaves do GitHub não deixa ninguém passar', async () => { s.kill(); await new Promise(r => s.once('exit', r)); s = await liga({ GITHUB_ID: '', GITHUB_SEGREDO: '' }); assert.equal((await ida()).status, 503); const c = await chega({}, 'erro'); assert.ok(c.m.login); c.fecha(); });
   s.kill(); await new Promise(r => s.once('exit', r)); G.srv.close(); G.srv.closeAllConnections?.();
 }
+await testa('os anúncios publicados estão bem montados, e os vencidos somem', () => {
+  assert.equal(new Set(ANUNCIOS.map(a => a.id)).size, ANUNCIOS.length); for (const a of ANUNCIOS) { assert.deepEqual(confere(a), [], a.id); if (a.logo) assert.ok(fs.existsSync(path.join('publico', a.logo)), a.logo); }
+  const a = { id: 'nuvem', marca: 'Nuvem', frase: 'Oi', cor: '#0a84ff', url: 'https://nuvem.teste/x?a=1', lugares: ['principal'], de: '2027-01-10', ate: '2027-02-10' }; assert.deepEqual(confere(a), []);
+  for (const [k, v] of [['id', 'casa'], ['id', 'A b'], ['url', 'http://nuvem.teste'], ['url', 'javascript:alert(1)'], ['cor', 'red'], ['lugares', ['constructor']], ['ate', '2026-01-01'], ['marca', 'x'.repeat(25)]]) assert.notDeepEqual(confere({ ...a, [k]: v }), [], k);
+  assert.deepEqual(['2027-01-09', '2027-01-10', '2027-02-10', '2027-02-11'].map(d => valendo('principal', d, [a]).length), [0, 1, 1, 0]); assert.equal(valendo('pausa', '2027-01-15', [a]).length, 0);
+  assert.equal(endereco(a, 'principal'), 'https://nuvem.teste/x?a=1&utm_source=cafe-dos-devs&utm_medium=principal&utm_campaign=nuvem'); assert.equal(endereco({ ...a, afiliado: true }, 'principal'), a.url);
+});
+await testa('a prévia de anúncio cabe no link e não aceita nada estranho', () => {
+  const p = daPrevia(paraPrevia({ marca: 'Café & Código', frase: 'Ação já ✓', cor: '#0a84ff', site: 'cafe.com.br' })); assert.deepEqual([p.marca, p.frase, p.cor, p.site, p.url], ['Café & Código', 'Ação já ✓', '#0a84ff', 'cafe.com.br', undefined]);
+  const q = daPrevia(paraPrevia({ marca: 'x'.repeat(90), frase: 'a\u202Eb', cor: 'url(x)', site: 'javascript:alert(1)' })); assert.equal(q.marca.length, 24); assert.equal(q.frase, 'ab'); assert.match(q.cor, /^#[0-9a-f]{6}$/); assert.equal(q.site, ''); for (const r of [null, '', '%%%', 'e30', 'bnVsbA', 'W10', 'x'.repeat(900)]) assert.equal(daPrevia(r), null, r); assert.ok(CONVITE.convite);
+});
+await testa('a audiência soma dias e reinícios sem contar em dobro', () => {
+  const cofre = { fecha: t => t, abre: t => t }; let dia = '2027-01-31'; const A = criaNumeros({}, () => dia, cofre, 'a'); A.chegou(undefined); A.chegou('2027-01-30'); A.chegou('2027-01-31'); A.estudou(30); A.anuncio('casa'); const c1 = A.copia(); A.chegou('2026-12-01'); A.anuncio('casa', true); const c2 = A.copia();
+  const B = criaNumeros({}, () => dia, cofre, 'b'); B.chegou(''); B.junta(c2); B.junta(c1); B.junta(c2); let r = B.resumo(); assert.equal(r.dias.at(-1)[1], 4); assert.equal(r.dias.at(-1)[2], 30); assert.equal(r.mes, 3); assert.deepEqual(r.anuncios, [{ id: 'casa', v: 1, c: 1 }]);
+  assert.equal(B.junta('lixo'), false); assert.equal(B.junta('x'.repeat(20000)), false); B.junta(JSON.stringify({ __proto__x: {}, '2027-01-31.z': { p: -5, n: 'NaN', m: 1e99, a: { constructor: [1, 1], 'Ruim!': [9, 9] } } })); r = B.resumo(); assert.equal(r.dias.at(-1)[1], 4); assert.ok(!r.anuncios.some(a => a.id === 'Ruim!'));
+  const T = {}, C = criaNumeros(T, () => dia, cofre, 'c'); for (let i = 0; i < 90; i++) { dia = new Date(Date.UTC(2027, 1, 1 + i)).toISOString().slice(0, 10); C.chegou(''); } assert.ok(Object.keys(T).length <= 41); assert.equal(C.resumo().dias.filter(d => d[1]).length, 30);
+});
 await testa('os carros dão a volta sem bater, sem travar e respeitando o sinal', () => {
   let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647, frota = [['taxi', 4.75, 1], ['taxi', 4.75, 1], ['sedan', 4.75, 1], ['suv', 4.7, 1], ['taxi', 4.75], ['sedan', 4.75], ['suv', 4.7], ['hatch', 4.05], ['furgao', 6.2], ['onibus', 10.4]].map(([tipo, L, fixo]) => ({ tipo, L, fixo }));
   for (let k = 0; k < 4; k++) { const q = criaRotas(frota, r), parado = frota.map(() => 0); for (let i = 0; i < 30 * 240; i++) { q.anda(1 / 30); if (i < 90) continue; q.carros.forEach((a, j) => { parado[j] = a.c && a.v < .05 ? parado[j] + 1 / 30 : 0; assert.ok(parado[j] < 45, a.tipo + ' travado'); }); if (i % 6) continue; for (let a = 0; a < frota.length; a++) for (let b = 0; b < a; b++) { const A = q.carros[a], B = q.carros[b]; if (A.c && B.c) for (const u of A.bolas) for (const v of B.bolas) assert.ok(Math.hypot(u[0] - v[0], u[1] - v[1]) > 1.75, A.tipo + ' bateu em ' + B.tipo); } } }

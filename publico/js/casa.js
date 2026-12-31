@@ -5,6 +5,8 @@ import { BAUS, CARDAPIO, COLHEITA, CONQUISTAS, ESPERA_EMBALO, MAX_SURPRESAS, PRI
 import { LICOES, PERGUNTAS } from './licoes.js';
 import { desafioDe } from './desafios.js';
 import { paraLista } from './cracha.js';
+import { CONVITE, valendo } from './letreiros.js';
+import { criaNumeros } from './numeros.js';
 
 const EMOTES = new Set(['acenar', 'rir', 'palmas', 'dancar']);
 export const limpa = (s, n) => String(s ?? '').normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -19,8 +21,10 @@ const sorteia = l => { for (let i = l.length - 1; i > 0; i--) { const k = Math.f
  * identifica(chave) devolve [idSecreto, chave]; no servidor o id é um hash, para o arquivo não guardar a chave.
  * login(passe), opcional: com ela só entra quem fez login; devolve [idSecreto, nome], ou null se o passe não vale.
  * lacre, opcional: fecha(id, perfil) assina uma cópia do progresso para a pessoa guardar; abre(id, cópia) confere e devolve.
+ * cofre, opcional: fecha(texto) e abre(texto) guardam a audiência do café com quem está nele. Sem ele nada é contado.
+ * dono: usuário do GitHub que pode ver a audiência.
  */
-export function criaCasa({ dados, gravar = () => {}, identifica, login = null, lacre = null, max = 40, fuso = 'America/Sao_Paulo', velocidade = 1 }) {
+export function criaCasa({ dados, gravar = () => {}, identifica, login = null, lacre = null, cofre = null, dono = '', max = 40, fuso = 'America/Sao_Paulo', velocidade = 1 }) {
   dados.pessoas ??= {}; dados.mural ??= []; dados.casa ??= {};
   // quem só passou uma vez, sem estudar nada, sai do arquivo depois de 60 dias
   const corte = somaDias(new Date().toISOString().slice(0, 10), -60);
@@ -28,6 +32,7 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
   const gente = new Map(), conversa = []; let proximo = 1, roda = null, relogios = [];
   const formato = new Intl.DateTimeFormat('sv-SE', { timeZone: fuso });
   const hoje = () => formato.format(new Date());
+  const audiencia = cofre && criaNumeros(dados.numeros ??= {}, hoje, cofre);
   const todos = (o, menos) => { for (const j of gente.values()) if (j !== menos) j.manda(o); };
   const depois = (f, ms) => { const t = setTimeout(f, ms / velocidade); t.unref?.(); relogios.push(t); if (relogios.length > 200) relogios = relogios.slice(-60); return t; };
 
@@ -55,7 +60,7 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
   // a cópia segue na hora quando importa e, no resto do tempo, no máximo a cada 15 segundos
   function copia(j, ja = false) {
     if (!lacre || (j.copiando && !ja)) return; clearTimeout(j.copiando); j.copiando = null;
-    const vai = () => { j.copiando = null; if (!gente.has(j.id)) return; j.copiou = Date.now(); j.manda({ t: 'copia', c: lacre.fecha(j.pid, j.p) }); };
+    const vai = () => { j.copiando = null; if (!gente.has(j.id)) return; j.copiou = Date.now(); const n = ja || !(Date.now() - j.contou < 300000); if (n) j.contou = Date.now(); j.manda({ t: 'copia', c: lacre.fecha(j.pid, j.p), n: n ? audiencia?.copia() : undefined }); };
     if (ja) return vai(); j.copiando = setTimeout(vai, Math.max(1000, 15000 - (Date.now() - (j.copiou ?? 0))) / velocidade); j.copiando.unref?.();
   }
   // o que os outros enxergam
@@ -90,7 +95,7 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
     const mesa = ASSENTOS[j.s]?.mesa, junto = [...gente.values()].some(o => o !== j && o.foco && !o.foco.pausa && ASSENTOS[o.s]?.mesa === mesa);
     const doce = Math.min(min, j.bonus?.min ?? 0); let k = 1 + embaloEntre(f.base + f.min, f.base + f.min + min) / 100 + (junto ? .2 : 0) + (doce > 0 ? j.bonus.pct / 100 * doce / min : 0);
     if (j.bonus) { j.bonus.min -= min; if (j.bonus.min <= 0) j.bonus = null; }
-    f.min += min; f.junto ||= junto; f.xp += min * XP_MINUTO * k; f.graos += min * GRAO_MINUTO * k; j.p.total += min; j.p.pe.min += min; diaDe(j.p).min += min; const n = j.p.cont; if (junto) n.junto += min; n.embalo = Math.max(n.embalo, Math.round((f.base + f.min) * 100) / 100);
+    f.min += min; f.junto ||= junto; f.xp += min * XP_MINUTO * k; f.graos += min * GRAO_MINUTO * k; j.p.total += min; audiencia?.estudou(min); j.p.pe.min += min; diaDe(j.p).min += min; const n = j.p.cont; if (junto) n.junto += min; n.embalo = Math.max(n.embalo, Math.round((f.base + f.min) * 100) / 100);
     j.falta -= min; let novas = 0; while (j.falta <= 0) { novas++; j.falta += entre(...PROXIMA_SURPRESA); } if (novas) surpresa(j, novas);
     const c = casaHoje(); c.min += min;
     if (!c.ok && c.min >= META_CASA) { c.ok = true; todos({ t: 'metacasa' }); for (const o of gente.values()) if (diaDe(o.p).min >= 5) { ganha(o, { graos: 25, por: 'Meta da casa batida!' }); if (o !== j) mandaPerfil(o); } }
@@ -133,7 +138,7 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
   }
 
   // ---------- entrada, saída e mensagens ----------
-  const VEL = { geral: [40, 90], chat: [.8, 5], emote: [.7, 3], pedir: [.3, 3], licao: [.3, 4], diario: [.05, 2], roda: [.1, 2], compra: [1, 4], avatar: [.3, 3], aplaude: [1, 6], foco: [.5, 5], escada: [.5, 4], abre: [1, 4], checkin: [.5, 3], copia: [.2, 2], ver: [1, 6], frase: [.3, 4], desafio: [.3, 3] };
+  const VEL = { geral: [40, 90], chat: [.8, 5], emote: [.7, 3], pedir: [.3, 3], licao: [.3, 4], diario: [.05, 2], roda: [.1, 2], compra: [1, 4], avatar: [.3, 3], aplaude: [1, 6], foco: [.5, 5], escada: [.5, 4], abre: [1, 4], checkin: [.5, 3], copia: [.2, 2], anuncio: [.5, 8], ver: [1, 6], frase: [.3, 4], desafio: [.3, 3] };
   function pode(j, tipo) { const [porSeg, cap] = VEL[tipo], t = Date.now(), v = (j.vel[tipo] ??= { f: cap, t }); v.f = Math.min(cap, v.f + (t - v.t) / 1000 * porSeg); v.t = t; if (v.f < 1) return false; v.f--; return true; }
   const aviso = m => todos({ t: 'chat', aviso: true, m });
   const notas = () => dados.mural.slice(-30).map(n => ({ id: n.id, nome: n.nome, m: n.m, min: n.min, tema: n.tema, dia: n.dia, palmas: n.palmas.length }));
@@ -148,9 +153,9 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
     const antigo = [...gente.values()].find(o => o.pid === id); if (antigo) { antigo.manda({ t: 'erro', m: 'Você entrou em outra janela.' }); sai(antigo); antigo.fecha?.(); }
     if (!p) p = dados.pessoas[id] = novoPerfil();
     let n = nome, k = 2; while (!quem && Object.entries(dados.pessoas).some(([i, o]) => i !== id && o.nome.toLowerCase() === n.toLowerCase())) n = `${nome.slice(0, 13)} ${k++}`;
-    completa(p); p.nome = n; p.av = arrumaAvatar(m.av); p.visto = hoje(); for (const d of Object.keys(p.dias).sort().slice(0, -120)) delete p.dias[d];
-    Object.assign(j, { id: proximo++, pid: id, p, nome: n, an: 0, falta: entre(...PRIMEIRA_SURPRESA), embalo: null, x: ENTRADA.x + Math.random() * .8 - .4, z: ENTRADA.z, r: ENTRADA.r, a: 0, s: -1, foco: null, xic: null, bonus: null });
-    j.manda({ t: 'bemvindo', id: j.id, chave: nova || chave ? chave : undefined, agora: Date.now(), eu: publico(j), gente: [...gente.values()].map(publico), conversa, perfil: perfilPara(p), casa: resumoCasa(), placar: placar(), mural: notas(), roda: estadoRoda() });
+    completa(p); p.nome = n; p.av = arrumaAvatar(m.av); audiencia?.junta(m.numeros); audiencia?.chegou(p.visto); p.visto = hoje(); for (const d of Object.keys(p.dias).sort().slice(0, -120)) delete p.dias[d];
+    Object.assign(j, { id: proximo++, pid: id, p, nome: n, an: 0, falta: entre(...PRIMEIRA_SURPRESA), embalo: null, x: ENTRADA.x + Math.random() * .8 - .4, z: ENTRADA.z, r: ENTRADA.r, a: 0, s: -1, foco: null, xic: null, bonus: null, dono: !!quem && !!dono && n.toLowerCase() === dono.toLowerCase(), viu: {} });
+    j.manda({ t: 'bemvindo', id: j.id, chave: nova || chave ? chave : undefined, agora: Date.now(), eu: publico(j), gente: [...gente.values()].map(publico), conversa, perfil: perfilPara(p), casa: resumoCasa(), placar: placar(), mural: notas(), roda: estadoRoda(), dono: j.dono || undefined });
     todos({ t: 'entrou', p: publico(j) }); gente.set(j.id, j); aviso(`${n} entrou na cafeteria`); copia(j, true); gravar();
   }
   function sai(j) { if (!j.id || !gente.has(j.id)) return; encerra(j, 'saiu'); clearTimeout(j.copiando); gente.delete(j.id); todos({ t: 'saiu', id: j.id }); aviso(`${j.nome} foi embora`); }
@@ -217,6 +222,9 @@ export function criaCasa({ dados, gravar = () => {}, identifica, login = null, l
     ver(j, m) { const o = gente.get(m.id); if (o && pode(j, 'ver')) j.manda({ t: 'cracha', id: o.id, d: crachaDe(o) }); },
     frase(j, m) { if (!pode(j, 'frase')) return; j.p.frase = limpa(m.m, 60); mandaPerfil(j); gravar(); },
     compartilha(j) { if (pode(j, 'ver')) j.manda({ t: 'link', c: lacre && fotoDe(j.pid) ? lacre.cartao(paraLista(crachaDe(j))) : null }); }, // o link leva os dados com ele, assinados
+    // um anúncio visto conta de novo depois de 10 minutos; um clique, depois de 1
+    anuncio(j, m) { const c = !!m.c; if (!audiencia || (m.id !== CONVITE.id && !valendo('', hoje()).some(a => a.id === m.id)) || !pode(j, 'anuncio')) return; const k = m.id + (c ? '!' : ''), t = Date.now(); if (t - (j.viu[k] ?? -1e12) < (c ? 60000 : 595000)) return; j.viu[k] = t; audiencia.anuncio(m.id, c); gravar(); },
+    audiencia(j) { if (j.dono && audiencia && pode(j, 'ver')) j.manda({ t: 'audiencia', r: audiencia.resumo() }); },
     copia(j) { if (pode(j, 'copia')) copia(j, true); }, // a pessoa vai sair e quer levar tudo
     apaga(j) { encerra(j, 'saiu'); delete dados.pessoas[j.pid]; dados.mural = dados.mural.filter(n => n.pid !== j.pid); j.manda({ t: 'apagado' }); gente.delete(j.id); todos({ t: 'saiu', id: j.id }); todos({ t: 'mural', mural: notas() }); j.id = 0; gravar(); },
   };

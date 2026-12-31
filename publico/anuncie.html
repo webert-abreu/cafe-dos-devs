@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anuncie no Café dos Devs</title>
+<meta name="description" content="Coloque a sua marca nos telões de Nova York do Café dos Devs, onde gente de tecnologia estuda programação e IA.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Café dos Devs">
+<meta property="og:title" content="Sua marca acesa em Nova York">
+<meta property="og:description" content="Veja agora como a sua marca fica nos telões do Café dos Devs.">
+<meta property="og:image" content="https://cafe-dos-devs.onrender.com/compartilha.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1c100a">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="preload" href="fontes/lexend.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="paginaanuncie">
+<section id="vitrine" aria-label="Prévia do anúncio na cidade"><div id="palco"><img src="vitrine.jpg" alt="A cidade do jogo à noite, com telões acesos entre os prédios" width="2000" height="1050"></div></section>
+<main>
+  <header><h1>Sua marca acesa em Nova York</h1><p>O Café dos Devs é uma cafeteria virtual onde gente de tecnologia estuda programação e IA. Quem entra vê a cidade primeiro. Escreva o nome da sua empresa e veja como fica.</p></header>
+  <form id="monta" autocomplete="off">
+    <label class="campo" for="marca">Nome da marca<input id="marca" maxlength="24" placeholder="Sua marca"></label>
+    <label class="campo" for="frase">Frase<input id="frase" maxlength="60" placeholder="Hospedagem para o seu próximo deploy"></label>
+    <div class="dupla"><label class="campo" for="site">Site<input id="site" maxlength="40" placeholder="suamarca.com.br" inputmode="url"></label><label class="campo cor" for="cor">Cor<input id="cor" type="color" value="#5b2be0"></label></div>
+    <label class="campo" for="logo"><span>Logo <small>opcional, não sai do seu computador</small></span><input id="logo" type="file" accept="image/png,image/webp,image/svg+xml,image/jpeg"></label>
+    <div class="botoes" id="envia"></div>
+    <p id="recado" role="status"></p>
+  </form>
+  <section><h2>Onde aparece</h2><ul id="lugares"></ul></section>
+  <section><h2>O que a gente combina</h2><ul class="regras">
+    <li><b>Sem atrapalhar o estudo.</b> Nada cobre a tela, toca som ou aparece no modo foco.</li>
+    <li><b>Sempre identificado.</b> Todo anúncio diz que é publicidade.</li>
+    <li><b>Ninguém é rastreado.</b> Você recebe somas: quantas vezes foi visto e quantos cliques.</li>
+    <li><b>Só o que serve para devs.</b> Cursos, hospedagem, ferramentas, vagas e eventos. Apostas não entram.</li>
+  </ul></section>
+  <p class="volta"><a id="volta">Conhecer o café</a></p>
+</main>
+<script type="module" src="js/pagina-letreiros.js"></script>
+</body>
+</html>

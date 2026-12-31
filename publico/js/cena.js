@@ -117,6 +117,7 @@ void main() { vec2 w = vec2(${paraB}) + u * vec2(${vezesB}), l = vec2(${paraH}) 
   const raio = new THREE.Raycaster(), ponto = new THREE.Vector2(), caixas = ZONAS.flatMap(z => [z.caixa, z.caixa2].filter(Boolean).map(c => ({ z, b: new THREE.Box3(new THREE.Vector3(...c.slice(0, 3)), new THREE.Vector3(...c.slice(3))) }))), Q = new THREE.Vector3(), bola = new THREE.Sphere();
   function pega(x, y, gente = []) { raio.setFromCamera(ponto.set(x / L * 2 - 1, 1 - y / A * 2), camera); const o = raio.ray.origin; let m = null, d = 1e9; const tenta = (p, o2) => { if (!p) return; const q = p.distanceTo(o); if (q < d) { d = q; m = o2; } };
     for (const g of gente) if (g.an === andar) for (const h of g.s >= 0 ? [.6, 1.1] : [.45, 1, 1.5]) { bola.set(V.set(g.x, h + g.p.raiz.position.y, g.z), .3); tenta(raio.ray.intersectSphere(bola, Q), { pessoa: g }); } for (const c of caixas) if (c.z.an === andar) tenta(raio.ray.intersectBox(c.b, Q), { zona: c.z }); ASSENTOS.forEach((a, i) => { if (a.an !== andar) return; bola.set(V.set(a.x, a.y + .55, a.z), .36); tenta(raio.ray.intersectSphere(bola, Q), { assento: i }); });
+    if (transito.G.visible) { const q = ceu.acha(raio); if (q) tenta(q.ponto, { telao: q.telao }); }
     const t = -o.y / raio.ray.direction.y; if (t > 0 && t < d) m = { chao: [o.x + raio.ray.direction.x * t, o.z + raio.ray.direction.z * t] }; return m; }
   const naTela = (x, y, z) => { V.set(x, y, z).project(camera); return [(V.x + 1) / 2 * L, (1 - V.y) / 2 * A, V.z < 1]; };
 

@@ -4,11 +4,12 @@ import { criaCasa } from './casa.js';
 import { SERVIDOR } from './endereco.js';
 
 const DADOS = 'cafe:solo';
-export const guarda = { le: (k, d = null) => { try { return JSON.parse(localStorage.getItem('cafe:' + k)) ?? d; } catch { return d; } }, poe: (k, v) => { try { localStorage.setItem('cafe:' + k, JSON.stringify(v)); } catch {} } };
+const PREVIA = globalThis.location && new URLSearchParams(location.search).has('previa'); // prévia de anúncio: nada do que acontece ali fica guardado
+export const guarda = { le: (k, d = null) => { try { return JSON.parse(localStorage.getItem('cafe:' + k)) ?? d; } catch { return d; } }, poe: (k, v) => { if (!PREVIA) try { localStorage.setItem('cafe:' + k, JSON.stringify(v)); } catch {} } };
 const responde = async (url, ms) => { try { const r = await fetch(new URL('saude', url), { cache: 'no-store', signal: AbortSignal.timeout(ms) }); return r.ok && (r.headers.get('content-type') || '').includes('json') ? await r.json() : null; } catch { return null; } };
 /** { url, login } com o servidor pronto (login: precisa de conta do GitHub), { url: null } no modo solo, ou { espera } enquanto o servidor acorda (vira { url, login }, ou null se não acordar). */
 export async function achaServidor() {
-  if (new URLSearchParams(location.search).has('solo')) return { url: null };
+  if (PREVIA || new URLSearchParams(location.search).has('solo')) return { url: null };
   const aqui = await responde(location.href, 6000); if (aqui) return { url: location.origin, login: !!aqui.login };
   if (!SERVIDOR) return { url: null };
   return { espera: (async () => { for (const fim = Date.now() + 150000; Date.now() < fim; await new Promise(r => setTimeout(r, 2000))) { const s = await responde(SERVIDOR + '/', 25000); if (s) return { url: SERVIDOR, login: !!s.login }; } return null; })() };
@@ -27,8 +28,8 @@ export function voltaDoLogin() {
 }
 
 function solo({ oi, aoReceber }) {
-  let dados = {}; try { dados = JSON.parse(localStorage.getItem(DADOS)) || {}; } catch {}
-  const gravar = () => { try { localStorage.setItem(DADOS, JSON.stringify(dados)); } catch {} };
+  let dados = {}; if (!PREVIA) try { dados = JSON.parse(localStorage.getItem(DADOS)) || {}; } catch {}
+  const gravar = () => { if (!PREVIA) try { localStorage.setItem(DADOS, JSON.stringify(dados)); } catch {} };
   const identifica = chave => { const nova = !/^[\w-]{16,64}$/.test(chave), c = nova ? crypto.randomUUID() : chave; return [c, c, nova]; };
   const casa = criaCasa({ dados, gravar, identifica, max: 1, fuso: Intl.DateTimeFormat().resolvedOptions().timeZone }), j = { id: 0, manda: m => { const c = structuredClone(m); setTimeout(() => aoReceber(c), 0); }, fecha() {} };
   casa.recebe(j, { t: 'oi', ...oi() }); addEventListener('pagehide', () => { casa.fecha(); gravar(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });

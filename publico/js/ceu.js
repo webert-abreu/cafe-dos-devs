@@ -1,6 +1,7 @@
 // O que vive na cidade e no céu: estrelas, lua, luzes nos prédios, telões, avião, helicóptero, holofotes e fogos.
 // Os prédios em si já vêm prontos na imagem; aqui só entra o que se mexe.
 import * as THREE from 'three';
+import { CONVITE, desenhaAnuncio, valendo } from './letreiros.js';
 import { CALCADA_Y } from './bairro.js';
 import { BALIZAS, TELOES, TORRES } from './cidade.js';
 import { ACIMA, DIREITA, OLHO, POSICAO, TRAS } from './olho.js';
@@ -33,8 +34,8 @@ export function criaCeu(pai, noite) {
   const mLua = new THREE.SpriteMaterial({ map: lua.tex, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }), sLua = em(new THREE.Sprite(mLua), -3.4, 34.6, 412); sLua.scale.setScalar(6.4 * 412 / OLHO.dist); sLua.renderOrder = 0; alto.add(sLua);
 
   // ---------- telões ----------
-  const deitado = tela(640, 328), empe = tela(256, 512), mT = [deitado, empe].map(t => new THREE.MeshBasicMaterial({ map: t.tex, toneMapped: false }));
-  for (const [x, y, z, giro, w, h] of TELOES) { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mT[h > w ? 1 : 0]); o.position.set(x, y + CALCADA_Y, z); o.rotation.y = giro; pai.add(o); }
+  const telas = [['principal', 640, 328], ['lateral', 640, 328], ['vertical', 256, 512]].map(([lugar, w, h], i) => { const c = tela(w, h); return { lugar, ...c, m: new THREE.MeshBasicMaterial({ map: c.tex, toneMapped: false }), i: 0, t: i * -2.4, fila: [], anuncio: null }; });
+  const teloes = TELOES.map(([x, y, z, giro, w, h], i) => { const q = telas[h > w ? 2 : i ? 1 : 0], o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), q.m); o.position.set(x, y + CALCADA_Y, z); o.rotation.y = giro; pai.add(o); return { o, q, w, h }; });
   const neon = (g, t, x, y, cor, tam, peso = 700) => { g.font = `${peso} ${tam}px ${LETRA}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = cor; g.shadowBlur = tam * .35; g.fillStyle = cor; g.fillText(t, x, y); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText(t, x, y); };
   const lampadas = (g, w, h, t, cor) => { const n = 26, m = 13; for (let i = 0; i < n * 2 + m * 2; i++) { const [x, y] = i < n ? [12 + (w - 24) * i / (n - 1), 11] : i < n + m ? [w - 11, 11 + (h - 22) * (i - n) / (m - 1)] : i < 2 * n + m ? [w - 12 - (w - 24) * (i - n - m) / (n - 1), h - 11] : [11, h - 11 - (h - 22) * (i - 2 * n - m) / (m - 1)]; g.fillStyle = (i + (t * 5 | 0)) % 3 ? 'rgba(255,190,90,.25)' : cor; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); } };
   const LAMINAS = [
@@ -45,12 +46,20 @@ export function criaCeu(pai, noite) {
     (g, w, h, t) => { g.fillStyle = '#101418'; g.fillRect(0, 0, w, h); g.fillStyle = '#e0322b'; g.fillRect(0, 0, w, 84); g.fillStyle = '#fff'; g.font = `700 44px ${LETRA}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ÚLTIMA HORA', w / 2, 45); g.font = `600 58px ${LETRA}`; g.textAlign = 'left'; const s = 'Acabou o café. Devs pedem calma.     '; g.fillStyle = '#ffd166'; const L = g.measureText(s).width, x = calmo ? -40 : t * 150 % L; g.fillText(s + s, w * .1 - x, 200); },
   ];
   const lamAno = ano => (g, w, h, t) => { const q = g.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#120a3a'); q.addColorStop(1, '#5c1140'); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { const a = i * 2.4, k = (t * .5 + i * .137) % 1; g.fillStyle = ['#ffd166', '#ff6b8b', '#6be0ff', '#fff'][i % 4]; g.globalAlpha = 1 - k; g.fillRect(w / 2 + Math.cos(a) * k * w * .6, h / 2 + Math.sin(a) * k * h * .75, 6, 6); } g.globalAlpha = 1; neon(g, 'FELIZ', w / 2, 88, '#ffd166', 62); neon(g, String(ano), w / 2, 205, '#ffffff', 138); };
-  let lam = 0, tLam = 0, tPinta = 0; const DUR = 7;
-  function pintaTeloes(t) {
-    const ano = anoNovo(), l = ano ? [lamAno(ano), LAMINAS[0], lamAno(ano), LAMINAS[2]] : LAMINAS; { const { g, w, h } = deitado; g.save(); l[lam % l.length](g, w, h, calmo ? 9 : tLam); g.restore(); if (!calmo && tLam < .35) { g.fillStyle = `rgba(255,255,255,${.5 - tLam * 1.4})`; g.fillRect(0, 0, w, h); } deitado.tex.needsUpdate = true; }
-    const { g, w, h } = empe, q = g.createLinearGradient(0, 0, 0, h), k = calmo ? 0 : t * 40; q.addColorStop(0, `hsl(${k % 360} 80% 30%)`); q.addColorStop(1, `hsl(${(k + 90) % 360} 85% 45%)`); g.fillStyle = q; g.fillRect(0, 0, w, h); neon(g, 'MAIS', w / 2, 70, '#fff', 66); neon(g, 'CAFÉ', w / 2, 142, '#fff', 66);
-    g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 9; for (const x of [-34, 0, 34]) { g.beginPath(); for (let i = 0; i <= 10; i++) g.lineTo(w / 2 + x + Math.sin(i * .7 + (calmo ? 0 : t * 4)) * 7, 292 - i * 8); g.stroke(); } g.fillStyle = '#fff'; g.beginPath(); g.roundRect(w / 2 - 68, 312, 136, 100, [8, 8, 46, 46]); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 15; g.beginPath(); g.arc(w / 2 + 72, 350, 25, -1.4, 1.5); g.stroke(); g.fillRect(w / 2 - 88, 424, 176, 11); empe.tex.needsUpdate = true;
+  const lamCafe = (g, w, h, t) => { const q = g.createLinearGradient(0, 0, 0, h), k = calmo ? 0 : t * 40; q.addColorStop(0, `hsl(${k % 360} 80% 30%)`); q.addColorStop(1, `hsl(${(k + 90) % 360} 85% 45%)`); g.fillStyle = q; g.fillRect(0, 0, w, h); neon(g, 'MAIS', w / 2, 70, '#fff', 66); neon(g, 'CAFÉ', w / 2, 142, '#fff', 66);
+    g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 9; for (const x of [-34, 0, 34]) { g.beginPath(); for (let i = 0; i <= 10; i++) g.lineTo(w / 2 + x + Math.sin(i * .7 + (calmo ? 0 : t * 4)) * 7, 292 - i * 8); g.stroke(); } g.fillStyle = '#fff'; g.beginPath(); g.roundRect(w / 2 - 68, 312, 136, 100, [8, 8, 46, 46]); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 15; g.beginPath(); g.arc(w / 2 + 72, 350, 25, -1.4, 1.5); g.stroke(); g.fillRect(w / 2 - 88, 424, 176, 11); };
+  // cada telão alterna um anúncio e uma tela da casa; sem anúncio, uma das telas convida a anunciar
+  const DUR = 7, logos = new Map(), logo = a => { if (!a.logo) return null; let i = logos.get(a.logo); if (!i) { i = new Image(); i.src = a.logo; logos.set(a.logo, i); } return i.complete ? i : null; }; let previa = null, tPinta = 0;
+  function montaFila(q) {
+    const ano = anoNovo(), casa = q.lugar === 'vertical' ? [lamCafe] : ano ? [lamAno(ano), LAMINAS[0], LAMINAS[2]] : q.lugar === 'lateral' ? [LAMINAS[1], LAMINAS[4], LAMINAS[0]] : LAMINAS, pagos = valendo(q.lugar); if (previa) { q.fila = [previa]; q.i = 0; return; }
+    q.fila = pagos.length ? Array.from({ length: Math.max(pagos.length, casa.length) }, (_, i) => [pagos[i % pagos.length], casa[i % casa.length]]).flat() : [casa[0], CONVITE, ...casa.slice(1)]; q.i = 0;
   }
+  function pintaTeloes(t, dt) {
+    for (const q of telas) { if ((q.t += dt) > DUR) { q.t = 0; if (++q.i >= q.fila.length) montaFila(q); } if (!q.fila.length) montaFila(q); const l = q.fila[q.i], { g, w, h } = q; q.anuncio = l.id ? l : null;
+      g.save(); if (l.id) desenhaAnuncio(g, w, h, l, calmo ? 9 : Math.max(0, q.t), logo(l)); else l(g, w, h, calmo ? 9 : l === lamCafe ? t : Math.max(0, q.t)); g.restore(); if (!calmo && q.t >= 0 && q.t < .35) { g.fillStyle = `rgba(255,255,255,${.5 - q.t * 1.4})`; g.fillRect(0, 0, w, h); } q.tex.needsUpdate = true; }
+  }
+  // o telão que o raio acerta, e onde ele está na cena
+  const ponta = new THREE.Vector3(); const acha = raio => { const x = raio.intersectObjects(teloes.map(t => t.o), false)[0], t = x && teloes.find(t => t.o === x.object); return t ? { ponto: x.point, telao: { lugar: t.q.lugar, anuncio: t.q.anuncio, em: t.o.getWorldPosition(ponta).toArray().map((v, i) => i === 1 ? v + t.h / 2 + .4 : v) } } : null; };
 
   // ---------- avião e helicóptero ----------
   const silhueta = f => { const c = tela(128, 64); c.g.fillStyle = c.g.strokeStyle = '#fff'; f(c.g); return new THREE.SpriteMaterial({ map: c.tex, transparent: true, depthWrite: false, toneMapped: false }); }, brilho = tela(64, 64); { const g = brilho.g.createRadialGradient(32, 32, 1, 32, 32, 31); g.addColorStop(0, '#fff'); g.addColorStop(.2, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); brilho.g.fillStyle = g; brilho.g.fillRect(0, 0, 64, 64); }
@@ -71,12 +80,12 @@ export function criaCeu(pai, noite) {
   const giros = calmo ? 0 : 1;
   /** px: pontos da tela para cada medida da imagem. */
   function atualiza(dt, t, px) {
-    const n = noite.value, noturno = Math.min(1, Math.max(0, (n - .4) / .5)); U.t.value = t; U.px.value = px; mLua.opacity = noturno; sLua.visible = noturno > 0; const claro = .55 + .45 * n; for (const m of mT) m.color.setScalar(claro);
-    if ((tLam += dt) > DUR) { tLam = 0; lam++; } if ((tPinta -= dt) < 0) { tPinta = calmo ? 1 : .16; pintaTeloes(t); }
+    const n = noite.value, noturno = Math.min(1, Math.max(0, (n - .4) / .5)); U.t.value = t; U.px.value = px; mLua.opacity = noturno; sLua.visible = noturno > 0; const claro = .55 + .45 * n; for (const q of telas) q.m.color.setScalar(claro);
+    if ((tPinta += dt) > (calmo ? 1 : .16)) { pintaTeloes(t, tPinta); tPinta = 0; }
     if (giros) { const k = t / 64 % 1; em(aviao.G, 44 - k * 88, 38.2 - k * 1.4, aviao.d); aviao.s.center.set(.5, .5); aviao.s.scale.x = -Math.abs(aviao.s.scale.x); pisca(aviao, t, noturno); const a = t * .085; em(heli.G, 9 + Math.sin(a) * 19, 31.4 + Math.sin(a * 2.3) * 1.3, heli.d); heli.s.scale.x = Math.abs(heli.s.scale.x) * (Math.cos(a) < 0 ? -1 : 1); pisca(heli, t, noturno); } else aviao.G.visible = heli.G.visible = false;
     for (const f of fachos) { f.m.visible = noturno > 0; f.m.rotation.z = Math.sin(t * f.w * giros + f.f) * f.a; }
     festa -= dt; if (giros && noturno > .6 && (festa > 0 || anoNovo()) && (tFogo -= dt) < 0) { tFogo = festa > 0 ? .35 + Math.random() * .6 : 1.2 + Math.random() * 3.5; sobe(); }
     for (const b of bombas) if (b.o.visible && (b.u.v.value += dt) > 2.3) b.o.visible = false;
   }
-  return { atualiza, fogos: s => { festa = s; tFogo = 0; } };
+  return { atualiza, fogos: s => { festa = s; tFogo = 0; }, acha, anuncia(a) { previa = a; for (const q of telas) { montaFila(q); q.t = 0; } }, vistos: () => teloes.map(t => ({ lugar: t.q.lugar, anuncio: t.q.anuncio, alt: t.h, em: t.o.getWorldPosition(ponta).toArray() })) };
 }

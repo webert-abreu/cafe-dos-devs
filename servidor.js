@@ -51,13 +51,18 @@ const lacre = SEGREDO.length < 16 ? null : {
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null; const o = JSON.parse(t); return o.pid === pid ? o.p : null;
   },
 };
+// A audiência do café também viaja com as pessoas, mas fechada: só este servidor consegue ler.
+const chaveCofre = crypto.createHash('sha256').update('audiencia:' + SEGREDO).digest(), cofre = {
+  fecha(t) { if (!lacre) return null; const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', chaveCofre, iv), d = Buffer.concat([c.update(zlib.deflateRawSync(t)), c.final()]); return Buffer.concat([iv, c.getAuthTag(), d]).toString('base64url'); },
+  abre(t) { if (!lacre) return null; const b = Buffer.from(t, 'base64url'); if (b.length < 29) return null; const c = crypto.createDecipheriv('aes-256-gcm', chaveCofre, b.subarray(0, 12), { authTagLength: 16 }); c.setAuthTag(b.subarray(12, 28)); return zlib.inflateRawSync(Buffer.concat([c.update(b.subarray(28)), c.final()]), { maxOutputLength: 200000 }).toString(); },
+};
 // Com LOGIN ou GITHUB_ID, só entra quem tem conta no GitHub. Sem eles, a pessoa escolhe um nome e recebe um código.
 const { LOGIN, GITHUB_ID, GITHUB_SEGREDO, GITHUB_SITE, GITHUB_API } = process.env;
 if ((LOGIN || GITHUB_ID) && SEGREDO.length < 16) { console.error('O login com o GitHub precisa de SEGREDO, um texto só seu com 16 letras ou mais.'); process.exit(1); }
 const login = LOGIN || GITHUB_ID ? criaLogin({ id: GITHUB_ID, segredo: GITHUB_SEGREDO, segredoPasse: SEGREDO, origens: ORIGENS, https: PROXY, site: GITHUB_SITE, api: GITHUB_API }) : null;
 if (login && !(GITHUB_ID && GITHUB_SEGREDO)) console.error('Faltam GITHUB_ID e GITHUB_SEGREDO: ninguém consegue entrar ainda.');
 const conta = login && (passe => { const p = login.confere(passe); return p && ['gh' + p.id, p.login]; });
-const casa = criaCasa({ dados, gravar, identifica, login: conta, lacre, max: MAX, fuso: process.env.FUSO || 'America/Sao_Paulo', velocidade: Number(process.env.VELOCIDADE_TESTE || 1) });
+const casa = criaCasa({ dados, gravar, identifica, login: conta, lacre, cofre, dono: process.env.DONO || 'webert-abreu', max: MAX, fuso: process.env.FUSO || 'America/Sao_Paulo', velocidade: Number(process.env.VELOCIDADE_TESTE || 1) });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { casa.fecha(); salva(); for (const j of fios) j.fio.fecha(1012); setTimeout(() => process.exit(0), 700); });
 
 // ---------- arquivos ----------
@@ -78,6 +83,7 @@ const servidor = http.createServer((req, res) => {
   if (login?.atende(req, res)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   if (u.startsWith('/perfil/')) return paginaPerfil(req, res, u.slice(8));
+  if (u === '/anuncie') u = '/anuncie.html';
   if (u.endsWith('/')) u += 'index.html';
   const arq = path.join(RAIZ, path.normalize(u));
   if (!arq.startsWith(RAIZ + path.sep) || u.includes('\0')) { res.writeHead(403).end(); return; }
@@ -112,7 +118,7 @@ const servidor = http.createServer((req, res) => {
 // ---------- WebSocket (RFC 6455, o necessário) ----------
 class Fio {
   constructor(sock, aoTexto, aoFechar) {
-    this.s = sock; this.b = Buffer.alloc(0); this.vivo = true; this.aberto = true; this.max = 49152; this.partes = null; // a primeira mensagem pode trazer a cópia do progresso
+    this.s = sock; this.b = Buffer.alloc(0); this.vivo = true; this.aberto = true; this.max = 60000; this.partes = null; // a primeira mensagem pode trazer a cópia do progresso
     sock.setNoDelay(true);
     sock.on('data', d => { this.b = Buffer.concat([this.b, d]); if (this.b.length > 131072) return this.fecha(1009); this.le(aoTexto); });
     const fim = () => { if (this.aberto !== null) { this.aberto = null; aoFechar(); } };
