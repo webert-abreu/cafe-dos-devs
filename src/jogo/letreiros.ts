@@ -8,7 +8,9 @@ import type { Dia, Trio } from './tipos.js';
 export const CONTATO = { whatsapp: '5555981590392', email: '', github: 'webert-abreu/cafe-dos-devs' }; // whatsapp só com números: 5511999999999
 
 export type LugarDeTelao = 'principal' | 'lateral' | 'vertical';
-export type LugarDeAnuncio = LugarDeTelao | 'pausa';
+/** Peças dentro do café: pôster e plaquinha no salão, quadro e plaquinha na biblioteca. */
+export type LugarDeDentro = 'parede' | 'balcao' | 'leitura' | 'mesa';
+export type LugarDeAnuncio = LugarDeTelao | LugarDeDentro | 'pausa';
 /** O que dá para desenhar num telão: um anúncio, o convite da casa ou uma prévia. */
 export interface Letreiro {
   id: string;
@@ -43,6 +45,16 @@ export const LUGARES: Record<LugarDeAnuncio, { nome: string; nota: string }> = {
   },
   lateral: { nome: 'Telões das lojas', nota: 'Dois telões ao lado do café, perto da rua e dos carros.' },
   vertical: { nome: 'Painel vertical', nota: 'Alto e colorido na lateral do prédio, bom para um nome curto.' },
+  parede: {
+    nome: 'Pôster do salão',
+    nota: 'Na parede de tijolos do primeiro andar, ao lado do cardápio, com moldura de latão e luz própria.',
+  },
+  balcao: { nome: 'Plaquinha do balcão', nota: '"Café oferecido por" e o nome da empresa, onde todo mundo pede café.' },
+  leitura: {
+    nome: 'Quadro da biblioteca',
+    nota: 'No segundo andar, na parede ao lado dos mesões de estudo. Discreto, sem movimento.',
+  },
+  mesa: { nome: 'Mesa patrocinada', nota: 'Uma placa de latão com o nome da empresa na mesa do centro da biblioteca.' },
   pausa: {
     nome: 'Pausa do café',
     nota: 'Um cartão no fim da sessão de estudo, quando a pessoa vai descansar. Aceita cupom.',
@@ -56,7 +68,7 @@ export const LUGARES: Record<LugarDeAnuncio, { nome: string; nota: string }> = {
     cor: '#5b2be0',                  // a cor da marca
     logo: 'marcas/minha.webp',     // opcional: imagem com fundo transparente, na pasta publico/marcas
     url: 'https://exemplo.com/',     // sempre https
-    lugares: ['principal', 'pausa'], // principal, lateral, vertical e pausa
+    lugares: ['principal', 'pausa'], // principal, lateral, vertical, parede, balcao, leitura, mesa e pausa
     de: '2027-01-10', ate: '2027-02-10', // opcionais: primeiro e último dia
     oferta: 'Texto maior, que aparece ao tocar no telão', cupom: 'CAFE10', // opcionais
     afiliado: true },                // se o link é de afiliado: a pessoa é avisada, e o endereço não é alterado
@@ -146,8 +158,8 @@ export function daPrevia(s: string | null): Previa | null {
 }
 
 // ---------- o desenho ----------
-const LETRA = 'Lexend, "Segoe UI", system-ui, sans-serif',
-  canal = (c: string, i: number): number => parseInt(c.slice(i, i + 2), 16),
+export const LETRA = 'Lexend, "Segoe UI", system-ui, sans-serif';
+const canal = (c: string, i: number): number => parseInt(c.slice(i, i + 2), 16),
   rgb = (c: string): Trio => [canal(c, 1), canal(c, 3), canal(c, 5)],
   tom = (c: string, k: number): string =>
     `rgb(${rgb(c)
@@ -248,5 +260,138 @@ export function desenhaAnuncio(
     cabe(g, [fim], L, pe ? 21 : 23, 600);
     g.fillText(fim, w / 2, h - (pe ? 30 : 26));
   }
+  g.restore();
+}
+
+// ---------- as peças de dentro do café ----------
+/** O tamanho do desenho de cada peça, na mesma proporção dela na cena. */
+export const ARTES: Record<LugarDeDentro, { w: number; h: number }> = {
+  parede: { w: 552, h: 780 },
+  balcao: { w: 840, h: 252 },
+  leitura: { w: 850, h: 600 },
+  mesa: { w: 660, h: 250 },
+};
+export const eDeDentro = (l: string): l is LugarDeDentro => Object.hasOwn(ARTES, l);
+/** Placa de latão gravada: uma linha pequena e um nome. */
+export function latao(g: Pincel, w: number, h: number, cima: string, nome: string): void {
+  const q = g.createLinearGradient(0, 0, w, h);
+  [
+    [0, '#8f6a2c'],
+    [0.28, '#e2bd6d'],
+    [0.5, '#c0954a'],
+    [0.75, '#e8c67a'],
+    [1, '#86622a'],
+  ].forEach(([p, c]) => q.addColorStop(p as number, c as string));
+  g.fillStyle = q;
+  g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(60,36,10,.7)';
+  g.lineWidth = 4;
+  g.strokeRect(14, 14, w - 28, h - 28);
+  g.fillStyle = 'rgba(60,36,10,.8)';
+  for (const x of [32, w - 32])
+    for (const y of [32, h - 32]) {
+      g.beginPath();
+      g.arc(x, y, 6, 0, 7);
+      g.fill();
+    }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const grava = (t: string, y: number): void => {
+    g.fillStyle = 'rgba(255,240,200,.55)';
+    g.fillText(t, w / 2, y + 2);
+    g.fillStyle = '#2c1808';
+    g.fillText(t, w / 2, y);
+  };
+  cabe(g, [cima], w - 110, h * 0.15, 600);
+  grava(cima, h * 0.27);
+  cabe(g, [nome], w - 96, h * 0.42, 700);
+  grava(nome, h * 0.62);
+}
+/** Pinta um anúncio numa peça de dentro do café. */
+export function desenhaDentro(
+  g: Pincel,
+  lugar: LugarDeDentro,
+  a: Letreiro,
+  logo: HTMLImageElement | null = null,
+): void {
+  const { w, h } = ARTES[lugar],
+    selo = a.convite ? 'ESPAÇO LIVRE' : a.previa ? 'PRÉVIA' : 'PUBLICIDADE',
+    fim = a.convite ? 'toque para anunciar' : a.site || site(a),
+    poe = (x: number, y: number, larg: number, alto: number): boolean => {
+      if (!logo?.width) return false;
+      const k = Math.min(larg / logo.width, alto / logo.height);
+      g.drawImage(logo, x - (logo.width * k) / 2, y - (logo.height * k) / 2, logo.width * k, logo.height * k);
+      return true;
+    };
+  if (lugar === 'balcao') return latao(g, w, h, 'CAFÉ OFERECIDO POR', a.marca);
+  if (lugar === 'mesa') return latao(g, w, h, 'MESA PATROCINADA', a.marca);
+  g.save();
+  g.textBaseline = 'middle';
+  if (lugar === 'leitura') {
+    // fundo escuro e um filete: não disputa a atenção de quem estuda
+    const m = 58;
+    g.fillStyle = '#11191f';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = a.cor;
+    g.fillRect(0, 0, 22, h);
+    g.textAlign = 'left';
+    g.fillStyle = 'rgba(239,227,203,.6)';
+    g.font = `600 21px ${LETRA}`;
+    g.fillText(selo, m, 52);
+    if (!poe(w / 2, h * 0.38, w - m * 2, 170)) {
+      g.fillStyle = '#ffffff';
+      cabe(g, [a.marca], w - m * 2, 118, 700);
+      g.fillText(a.marca, m, h * 0.38);
+    }
+    g.fillStyle = tom(a.cor, clara(a.cor) ? 1 : 1.8);
+    g.fillRect(m, h * 0.54, 110, 6);
+    g.fillStyle = '#efe3cb';
+    g.font = `500 42px ${LETRA}`;
+    quebra(g, a.frase, w - m * 2, 2).forEach((t, i) => g.fillText(t, m, h * 0.65 + i * 54, w - m * 2));
+    g.fillStyle = 'rgba(239,227,203,.75)';
+    cabe(g, [fim], w - m * 2, 27, 600);
+    g.fillText(fim, m, h - 46);
+    g.restore();
+    return;
+  }
+  // pôster dos anos 80: sol listrado atrás do nome. O convite usa os tons da casa, para não gritar na parede
+  const cor = a.convite ? '#4a2114' : a.cor,
+    tinta = a.convite ? '#f0cd86' : clara(cor) ? '#1c100a' : '#ffffff',
+    m = 44,
+    L = w - m * 2,
+    f = g.createLinearGradient(0, 0, 0, h),
+    y = h * 0.37;
+  f.addColorStop(0, tom(cor, clara(cor) ? 1 : 0.55));
+  f.addColorStop(0.6, cor);
+  f.addColorStop(1, tom(cor, clara(cor) ? 0.72 : 0.42));
+  g.fillStyle = f;
+  g.fillRect(0, 0, w, h);
+  g.save();
+  g.beginPath();
+  g.arc(w / 2, y, 196, 0, 7);
+  g.clip();
+  g.globalAlpha = 0.3;
+  g.fillStyle = a.convite ? '#e0913f' : clara(cor) ? '#ffffff' : tom(cor, 2.6);
+  g.fillRect(0, y - 200, w, 200);
+  for (let i = 0; i < 7; i++) g.fillRect(0, y + 8 + i * 28, w, 20 - i * 2.4);
+  g.restore();
+  g.fillStyle = tinta;
+  g.textAlign = 'center';
+  g.globalAlpha = 0.8;
+  g.font = `600 21px ${LETRA}`;
+  g.fillText(selo, w / 2, 40);
+  g.globalAlpha = 1;
+  if (!poe(w / 2, y, L, 210)) {
+    const l = a.marca.length > 9 ? quebra(g, a.marca, 1, 3) : [a.marca],
+      tam = cabe(g, l, L, 108, 700);
+    l.forEach((t, i) => g.fillText(t, w / 2, y + (i - (l.length - 1) / 2) * tam * 1.02));
+  }
+  g.font = `500 38px ${LETRA}`;
+  quebra(g, a.convite ? 'na parede do café mais dev de Nova York' : a.frase, L, 4).forEach((t, i) =>
+    g.fillText(t, w / 2, h * 0.69 + i * 46, L),
+  );
+  g.globalAlpha = 0.85;
+  cabe(g, [fim], L, 27, 600);
+  g.fillText(fim, w / 2, h - 38);
   g.restore();
 }

@@ -2,7 +2,7 @@
 // Os prédios em si já vêm prontos na imagem; aqui só entra o que se mexe.
 import * as THREE from 'three';
 import { pincel } from './base.js';
-import { CONVITE, desenhaAnuncio, valendo, type Letreiro, type LugarDeTelao } from './letreiros.js';
+import { CONVITE, desenhaAnuncio, valendo, type Letreiro, type LugarDeDentro, type LugarDeTelao } from './letreiros.js';
 import type { Uniforme } from './luz.js';
 import type { Trio } from './tipos.js';
 import { CALCADA_Y } from './bairro.js';
@@ -24,9 +24,9 @@ interface Tela {
   fila: (Letreiro | Lamina)[];
   anuncio: Letreiro | null;
 }
-/** Um telão visto de fora: o que mostra e onde está na cena. */
+/** Um telão, ou uma peça de dentro do café: o que mostra e onde está na cena. */
 export interface Telao {
-  lugar: LugarDeTelao;
+  lugar: LugarDeTelao | LugarDeDentro;
   anuncio: Letreiro | null;
   em: Trio;
 }

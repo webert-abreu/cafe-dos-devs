@@ -103,6 +103,7 @@ export function criaTransito(cena: THREE.Object3D, noite: Uniforme<number>) {
     f.position.y = 0.02;
     s.renderOrder = f.renderOrder = 1;
     o.add(new THREE.Mesh(m.geo, lataria(L, freio, noite)), s, f);
+    o.visible = false; // até a primeira volta o carro não tem lugar na rua
     G.add(o);
     return { q, o, L: L.value, freio, f };
   });

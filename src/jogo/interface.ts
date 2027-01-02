@@ -35,6 +35,7 @@ import {
   clara,
   desenhaAnuncio,
   eAnuncio,
+  eDeDentro,
   endereco,
   site,
   valendo,
@@ -1061,11 +1062,13 @@ export function criaPaineis(J: Jogo): Paineis {
   function anuncio({ lugar, anuncio: a }: Telao): void {
     if (!a || a === CONVITE) {
       if (a) J.contaAnuncio(CONVITE.id, true);
-      return abre('anuncio', 'Este telão está livre', [
+      return abre('anuncio', eDeDentro(lugar) ? 'Este pôster está livre' : 'Este telão está livre', [
         h(
           'p',
           {},
-          'Sua empresa, sua comunidade ou seu projeto pode aparecer aqui, aceso no meio de Nova York, para quem estuda programação e IA.',
+          eDeDentro(lugar)
+            ? 'Sua empresa, sua comunidade ou seu projeto pode aparecer aqui dentro: neste pôster, na plaquinha do balcão, no quadro da biblioteca ou em uma mesa patrocinada.'
+            : 'Sua empresa, sua comunidade ou seu projeto pode aparecer aqui, aceso no meio de Nova York, para quem estuda programação e IA.',
         ),
         h(
           'div',
