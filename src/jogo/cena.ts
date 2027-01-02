@@ -39,6 +39,7 @@ import { vapor } from './objetos.js';
 import { BUEIROS, CALCADA_Y, DESCE } from './bairro.js';
 import { criaTransito } from './transito.js';
 import { criaCeu, type Telao } from './ceu.js';
+import { criaQuadros } from './quadros.js';
 import { TORRES } from './cidade.js';
 
 /** De perto a longe: como a distância foi guardada na imagem. */
@@ -471,6 +472,11 @@ void main() { vec2 w = vec2(${paraB}) + u * vec2(${vezesB}), l = vec2(${paraH}) 
     g.fill();
   });
   quadro(1.05, 1.05, RELOGIO[0], RELOGIO[1], RELOGIO[2], parede);
+  // na foto da biblioteca sobra uma fresta entre a parede e o vão da escada, por onde a rua aparecia
+  const filete = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 0.2), new THREE.MeshBasicMaterial({ color: '#2c170c' }));
+  filete.position.set(5.25, -0.04, SALAS[1].z0 - 0.02);
+  grupos[1]!.add(filete);
+  const dentro = criaQuadros(grupos);
   let ultimos: [Nota[]?] = [],
     ultimoPlacar: [LinhaDoPlacar[]?, Omit<Casa, 'ok'>?] = [];
   const repinta = () => {
@@ -662,6 +668,7 @@ void main() { vec2 w = vec2(${paraB}) + u * vec2(${vezesB}), l = vec2(${paraH}) 
     EXPO.value = 1.42 + escuro * 0.22;
     mistura();
     if (!andar) quadros.forEach(f => f());
+    dentro.ilumina();
   }
 
   // ---------- trocar de andar ----------
@@ -697,6 +704,7 @@ void main() { vec2 w = vec2(${paraB}) + u * vec2(${vezesB}), l = vec2(${paraH}) 
     cam.alto = limita(cam.alto);
     usaSondas(an);
     if (!an) quadros.forEach(f => f());
+    dentro.mostra(an);
     grupos.forEach((g, i) => {
       g.visible = i === an;
     });
@@ -977,7 +985,10 @@ void main() { vec2 w = vec2(${paraB}) + u * vec2(${vezesB}), l = vec2(${paraH}) 
           bola.set(V.set(g.x, h + g.p.raiz.position.y, g.z), 0.3);
           tenta(raio.ray.intersectSphere(bola, Q), { pessoa: g });
         }
-    for (const c of caixas) if (c.z.an === andar) tenta(raio.ray.intersectBox(c.b, Q), { zona: c.z });
+    // os anúncios ficam dentro da área clicável do balcão, então valem mais do que ela
+    const peca = dentro.acha(raio);
+    if (peca) tenta(peca.ponto, { telao: peca.telao });
+    else for (const c of caixas) if (c.z.an === andar) tenta(raio.ray.intersectBox(c.b, Q), { zona: c.z });
     ASSENTOS.forEach((a, i) => {
       if (a.an !== andar) return;
       bola.set(V.set(a.x, a.y + 0.55, a.z), 0.36);
@@ -1042,6 +1053,7 @@ void main() { vec2 w = vec2(${paraB}) + u * vec2(${vezesB}), l = vec2(${paraH}) 
       });
     }
     transito.atualiza(dt);
+    dentro.atualiza(dt);
     if (transito.G.visible) ceu.atualiza(dt, t, r.domElement.height / cam.alto);
     if ((tc -= dt) < 0 && transito.G.visible && cam.alto > 16) {
       tc = 0.35;
@@ -1076,6 +1088,7 @@ void main() { vec2 w = vec2(${paraB}) + u * vec2(${vezesB}), l = vec2(${paraH}) 
     cam,
     transito,
     ceu,
+    dentro,
     get cidade() {
       return !arq.info.bairro.vazio;
     }, // andar ainda sem a imagem do bairro

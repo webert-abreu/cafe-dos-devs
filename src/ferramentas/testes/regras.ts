@@ -12,14 +12,19 @@ import { segundaDe } from '../../jogo/casa.js';
 import { criaRotas, type Veiculo } from '../../jogo/rotas.js';
 import {
   ANUNCIOS,
+  ARTES,
   CONVITE,
+  LUGARES,
   confere,
   daPrevia,
+  eDeDentro,
   endereco,
   paraPrevia,
   valendo,
   type Anuncio,
+  type LugarDeAnuncio,
 } from '../../jogo/letreiros.js';
+import { CANTOS, FOTO, FOTOS } from '../../jogo/vitrine.js';
 import { criaNumeros, type Cofre, type Numeros } from '../../jogo/numeros.js';
 import type { Par } from '../../jogo/tipos.js';
 import { parecido } from '../../jogo/texto.js';
@@ -110,6 +115,25 @@ await testa('os anúncios publicados estão bem montados, e os vencidos somem', 
     'https://nuvem.teste/x?a=1&utm_source=cafe-dos-devs&utm_medium=principal&utm_campaign=nuvem',
   );
   assert.equal(endereco({ ...a, afiliado: true }, 'principal'), a.url);
+});
+await testa('as peças de dentro do café têm arte, foto e lugar na lista', () => {
+  const bom: Anuncio = {
+    id: 'nuvem',
+    marca: 'Nuvem',
+    frase: 'Oi',
+    cor: '#0a84ff',
+    url: 'https://nuvem.teste/',
+    lugares: [],
+  };
+  for (const { src } of Object.values(FOTOS)) assert.ok(fs.existsSync(path.join(PUBLICO, src)), src);
+  for (const [lugar, { w, h }] of Object.entries(ARTES)) {
+    assert.ok(Object.hasOwn(LUGARES, lugar) && eDeDentro(lugar), lugar);
+    const q = CANTOS.find(c => c.lugar === lugar);
+    assert.ok(q && w > 0 && h > 0, lugar);
+    for (const [x, y] of q.cantos) assert.ok(x > 0 && x < FOTO[0] && y > 0 && y < FOTO[1], lugar);
+    assert.deepEqual(confere({ ...bom, lugares: [lugar as LugarDeAnuncio] }), []);
+  }
+  for (const l of ['principal', 'pausa', 'constructor']) assert.equal(eDeDentro(l), false);
 });
 await testa('a prévia de anúncio cabe no link e não aceita nada estranho', () => {
   const p = daPrevia(paraPrevia({ marca: 'Café & Código', frase: 'Ação já ✓', cor: '#0a84ff', site: 'cafe.com.br' }));

@@ -10,7 +10,7 @@ import { criaMusica, som, type Musica } from './musica.js';
 import { criaRelogio, type Relogio } from './relogio.js';
 import { criaTour, type Tour } from './tour.js';
 import { fotoDe } from './cracha.js';
-import { CONVITE, daPrevia, type Previa } from './letreiros.js';
+import { CONVITE, daPrevia, eDeDentro, type Letreiro, type Previa } from './letreiros.js';
 import { avisa, criaPaineis, criador } from './interface.js';
 import { $, comFoco, graos, h, ico, procura, recheia, type Filho, type Icone } from './base.js';
 import type { Extra, Ganho, Jogo, Paineis, PainelSimples, Sessao } from './jogo.js';
@@ -858,20 +858,22 @@ function animaBarista(p: Pessoa, dt: number, t: number): void {
 }
 
 // ---------- anúncios ----------
-// um telão conta como visto quando fica dois segundos na tela, em tamanho que dá para ler
+// um telão ou uma peça do café conta como visto quando fica dois segundos na tela, em tamanho que dá para ler
 let tTelao = 0;
 const vistos = new Map<string, number>();
 function contaTeloes(dt: number): void {
   if ((tTelao -= dt) > 0) return;
   tTelao = 1;
-  if (J.solo || document.hidden || J.tour || !C.cidade) return;
-  const ids = new Set<string>();
-  for (const q of C.ceu.vistos()) {
-    if (!q.anuncio) continue;
-    const [x, y, ok] = C.naTela(...q.em);
-    if (ok && x > 0 && x < innerWidth && y > 0 && y < innerHeight && (q.alt * innerHeight) / C.cam.alto > 34)
-      ids.add(q.anuncio.id);
-  }
+  if (J.solo || document.hidden || J.tour) return;
+  const ids = new Set<string>(),
+    olha = (a: Letreiro | null, em: Trio, alt: number, legivel: number): void => {
+      if (!a) return;
+      const [x, y, ok] = C.naTela(...em);
+      if (ok && x > 0 && x < innerWidth && y > 0 && y < innerHeight && (alt * innerHeight) / C.cam.alto > legivel)
+        ids.add(a.id);
+    };
+  if (C.cidade) for (const q of C.ceu.vistos()) olha(q.anuncio, q.em, q.alt, 34);
+  for (const q of C.dentro.vistos()) olha(q.anuncio, q.em, q.alt, q.legivel);
   for (const id of ids) {
     const n = (vistos.get(id) ?? 0) + 1;
     vistos.set(id, n);
@@ -881,28 +883,60 @@ function contaTeloes(dt: number): void {
 function mostraPrevia(anuncio: Previa): void {
   document.body.classList.add('emprevia');
   C.ceu.anuncia(anuncio);
+  C.dentro.anuncia(anuncio);
   C.rua();
+  // o botão passeia pelos três cenários: cidade, salão e biblioteca
+  const emPe = (): boolean => innerWidth < innerHeight; // no celular cabe uma peça por vez
+  const vistas: { t: string; onde: string; vai: () => void | Promise<void> }[] = [
+      { t: 'Ver na cidade', onde: 'em Nova York', vai: () => (C.mostra(0), C.rua()) },
+      {
+        t: 'Ver no salão',
+        onde: 'no salão do café',
+        vai: () => (emPe() ? C.mira([2.6, 2.7, -7], 6.2) : C.mira([0.6, 2, -6], 7)),
+      },
+      {
+        t: 'Ver na biblioteca',
+        onde: 'na biblioteca',
+        vai: async () => {
+          await C.prepara(1);
+          C.mostra(1);
+          if (emPe()) C.mira([4.4, 2, -5.6], 6);
+          else C.mira([3, 1.6, -2.4], 8.5);
+        },
+      },
+    ],
+    onde = h('span', {}, 'em Nova York'),
+    troca = h(
+      'button',
+      {
+        className: 'leve',
+        onclick: async () => {
+          const v = vistas[(i = (i + 1) % vistas.length)]!;
+          troca.disabled = true;
+          try {
+            await v.vai();
+            onde.textContent = v.onde;
+            troca.textContent = vistas[(i + 1) % vistas.length]!.t;
+          } catch {
+            i--;
+          }
+          troca.disabled = false;
+        },
+      },
+      'Ver no salão',
+    );
+  let i = 0;
   document.body.append(
     h(
       'section',
       { id: 'previa' },
-      h('p', {}, 'Prévia: ', h('b', {}, anuncio.marca), ' em Nova York'),
+      h('p', {}, 'Prévia: ', h('b', {}, anuncio.marca), ' ', onde),
       h(
         'a',
         { className: 'principal', href: J.paginaAnuncie() + location.search.replace(/&?(teste|hora=\d+)/g, '') },
         'Quero anunciar',
       ),
-      h(
-        'button',
-        {
-          className: 'leve',
-          onclick: () => {
-            if (C.cam.rua) C.centra();
-            else C.rua();
-          },
-        },
-        'Aproximar',
-      ),
+      troca,
     ),
   );
 }
@@ -1543,7 +1577,9 @@ function controles(): () => void {
         ? {
             t:
               !q.telao.anuncio || q.telao.anuncio === CONVITE
-                ? 'Anuncie neste telão'
+                ? eDeDentro(q.telao.lugar)
+                  ? 'Anuncie aqui'
+                  : 'Anuncie neste telão'
                 : 'Publicidade: ' + q.telao.anuncio.marca,
             em: q.telao.em,
           }
@@ -1565,7 +1601,8 @@ function controles(): () => void {
         el.replaceChildren(et.k && !toque ? h('kbd', {}, 'E') : '', et.t);
       }
       const [x, y] = C.naTela(...et.em);
-      el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+      // o que está sob o mouse pode ter o topo fora da tela; a etiqueta fica abaixo dos botões
+      el.style.transform = `translate(${x}px,${et === sob ? Math.max(y, 112) : y}px) translate(-50%,-100%)`;
     }
   };
 }

@@ -102,7 +102,7 @@ O plano gratuito dorme depois de 15 minutos sem ninguém, leva cerca de um minut
 
 ## Anúncios
 
-Os telões da cidade e o cartão da pausa podem mostrar anúncios. A página `/anuncie` deixa a empresa ver a própria marca acesa antes de falar com você.
+Os telões da cidade, quatro peças dentro do café (pôster e plaquinha no salão, quadro e mesa na biblioteca) e o cartão da pausa podem mostrar anúncios. A página `/anuncie` deixa a empresa ver a própria marca acesa antes de falar com você.
 
 - **Colocar um anúncio.** Escreva um item em `ANUNCIOS`, no arquivo `src/jogo/letreiros.ts`. O modelo está lá, com datas de começo e fim.
 - **Receber contatos.** Preencha `CONTATO` no mesmo arquivo. Vazio, o botão abre uma issue no GitHub.
